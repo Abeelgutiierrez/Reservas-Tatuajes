@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANAX Citas · Pedir cita</title>
+<meta name="claude:search" content="Prototipo de reserva de citas para un estudio de tatuaje ficticio, con con la identidad de ANAX: negro, papel gris claro, azul de acento y tipografías Unbounded e Instrument Sans. El cliente responde un chat guiado y ve el stencil de su tatuaje a escala sobre una figura del cuerpo, con una ficha que calcula el tiempo. Incluye panel del estudio con solicitudes, tiempo por tatuador, hueco sugerido y calendario.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE   Producto de ANAX: claro, directo, sin adornos de app genérica. El tatuaje pone el carácter, la marca pone el orden.
+IDEA    El stencil que el tatuador calca sobre la piel, dibujado con el azul de la X de ANAX.
+PICTURE Figura grande sobre el negro de ANAX, con la X de marca de agua; el stencil aparece en la zona y a escala real.
+COLOUR  Sistema ANAX: negro y carbón, papel #F2F3F5, hojas blancas, tinta #0E0F12, azul X #2E7BFF como único acento, verde para lo confirmado.
+TYPE    Unbounded para títulos y cifras, Instrument Sans para el resto (las mismas de anax).
+LAYOUT  Chat sobre papel a la izquierda, escenario negro con figura y ficha a la derecha; en móvil, el escenario es una hoja deslizable.
+*/
+:root{
+  color-scheme:light;
+  --negro:#000; --carbon:#101114; --carbon-2:#1A1B20; --linea-oscura:#2C2E34;
+  --papel:#F2F3F5; --soft:#F6F7F9; --hoja:#FFFFFF; --hilo:#DCDFE5;
+  --tinta:#0E0F12; --grafito:#4D515B; --muted:#50545E; --tenue:#8D919A; --claro-2:#B4B8C1;
+  --x:#2E7BFF; --x-texto:#1858D6; --x-suave:#EAF1FF; --verde:#157A3C; --verde-bg:#E2F3E8; --bad:#B3261E;
+  --skin-line:#0E0F12;
+  --shadow:0 1px 2px rgba(14,15,18,.04),0 10px 28px -16px rgba(14,15,18,.18);
+  --display:"Unbounded","Instrument Sans",system-ui,sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:16px/1.55 var(--body);color:var(--tinta);background:var(--papel);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--x);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+[hidden]{display:none !important}
+.subr{position:relative;white-space:nowrap}
+.subr svg{position:absolute;left:-2%;bottom:-.22em;width:104%;height:.38em;overflow:visible}
+
+/* ---------- cabecera (como anax) ---------- */
+.bar{height:68px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px;background:var(--negro);color:#fff;position:relative;z-index:20;border-bottom:1px solid var(--linea-oscura)}
+.marca{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff}
+.marca svg{height:22px;width:auto;display:block}
+.marca span{padding-left:14px;border-left:1px solid var(--linea-oscura);font-weight:500;font-size:15px}
+.switch{display:flex;gap:6px}
+.switch button{border:1px solid var(--linea-oscura);background:none;color:#fff;padding:9px 16px;border-radius:999px;font-weight:600;font-size:14px}
+.switch button:hover{border-color:var(--grafito)}
+.switch button[aria-pressed="true"]{background:#fff;color:var(--tinta);border-color:#fff}
+
+/* ---------- cliente ---------- */
+.client{display:grid;grid-template-columns:minmax(360px,1fr) minmax(0,1.12fr);height:calc(100dvh - 68px)}
+.chat{display:flex;flex-direction:column;min-height:0}
+.thread{flex:1;overflow-y:auto;padding:30px clamp(16px,4vw,48px) 20px;scroll-behavior:smooth}
+.thread-in{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.intro{margin-bottom:18px}
+.eyebrow{font:500 12.5px/1.3 ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--grafito);margin:0 0 12px}
+.intro h1{font-family:var(--display);font-weight:600;font-size:clamp(30px,3.3vw,42px);line-height:1.08;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.intro h1 .gris{color:var(--tenue)}
+.intro p{margin:12px 0 0;color:var(--muted);max-width:44ch}
+.step{display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:11px 15px;animation:in .2s ease-out both}
+.msg.bot{align-self:flex-start;background:var(--hoja);border:1px solid var(--hilo);border-radius:16px 16px 16px 4px;box-shadow:var(--shadow)}
+.msg.user{align-self:flex-end;background:var(--carbon);color:#fff;border-radius:16px 16px 4px 16px;font-weight:500}
+.msg.user .thumbs img{border:2px solid #fff}
+.typing{display:flex;gap:5px;padding:16px 18px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--grafito);animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+@keyframes in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+.composer{border-top:1px solid var(--hilo);background:var(--hoja);padding:16px clamp(16px,4vw,48px) 18px;max-height:62%;overflow-y:auto}
+.comp-in{max-width:560px;margin:0 auto}
+.back{border:0;background:none;color:var(--muted);font-size:13px;padding:0;margin-bottom:10px;text-decoration:underline;text-underline-offset:3px}
+.row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.field{flex:1 1 200px;border:1.5px solid var(--hilo);border-radius:12px;padding:12px 14px;background:var(--hoja);font-size:16px}
+.field:focus{outline:none;border-color:var(--x);box-shadow:0 0 0 4px var(--x-suave)}
+textarea.field{resize:vertical;min-height:84px}
+.btn{border:1.5px solid var(--carbon);background:var(--carbon);color:#fff;font-weight:600;border-radius:999px;padding:11px 22px;min-height:48px;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--linea-oscura)}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+.btn.alt{background:var(--hoja);color:var(--tinta);border-color:var(--hilo)}
+.btn.alt:hover{border-color:var(--grafito);background:var(--hoja)}
+.btn.blue{background:var(--x);border-color:var(--x)}
+.btn.blue:hover{background:var(--x-texto);border-color:var(--x-texto)}
+.hint{font-size:13px;color:var(--muted);margin:8px 2px 0}
+.error{font-size:13px;color:var(--bad);margin:8px 2px 0;font-weight:600}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}
+.tiles.wide{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.tile{border:1.5px solid var(--hilo);background:var(--hoja);border-radius:14px;padding:12px 10px 10px;text-align:left;font-weight:600;font-size:15px;line-height:1.2;overflow:hidden;overflow-wrap:anywhere;hyphens:auto;transition:border-color .12s,background .12s}
+.tile:hover{border-color:var(--grafito)}
+.tile[aria-pressed="true"]{border-color:var(--x);background:var(--x-suave)}
+.tile svg{display:block;width:100%;height:42px;margin-bottom:8px}
+.tile small{display:block;font-weight:400;font-size:12.5px;color:var(--muted);margin-top:3px}
+
+.size-num{font-family:var(--display);font-weight:600;font-size:52px;line-height:1}
+.size-num span{font-size:22px;margin-left:6px;color:var(--tenue)}
+input[type=range]{width:100%;accent-color:var(--x);height:28px}
+.avail{display:grid;grid-template-columns:62px repeat(6,minmax(0,1fr));gap:6px;align-items:center}
+.avail .h{font-size:12.5px;text-align:center;font-weight:600}
+.avail .l{font-size:13px;color:var(--muted)}
+.slot{height:42px;border:1.5px solid var(--hilo);background:var(--hoja);border-radius:10px}
+.slot:hover{border-color:var(--grafito)}
+.slot[aria-pressed="true"]{background:var(--x);border-color:var(--x)}
+.drop{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px dashed var(--claro-2);border-radius:14px;padding:22px;font-weight:600;background:var(--soft);cursor:pointer}
+.drop:hover{border-color:var(--x);background:var(--x-suave)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--hilo)}
+.zone-pick .zname{font-family:var(--display);font-weight:600;font-size:22px;line-height:1.15;margin:4px 0 12px}
+.only-mobile{display:none}
+
+.result{border:1px solid var(--hilo);background:var(--hoja);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);animation:in .3s ease-out both;margin-top:6px}
+.result h3{font-family:var(--display);font-weight:600;font-size:22px;line-height:1.1;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.result h3 i{width:26px;height:26px;border-radius:50%;background:var(--verde);display:grid;place-items:center;flex:none}
+.result .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.result .cols span{display:block;font-size:13px;color:var(--muted)}
+.result .cols b{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.1;display:block;white-space:nowrap}
+.result .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+/* ---------- escenario ---------- */
+.stage{
+  position:relative;overflow:hidden;background:var(--negro);color:#fff;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);gap:clamp(12px,2vw,28px);
+  padding:22px clamp(16px,2.5vw,36px);align-items:center;
+  background-image:radial-gradient(ellipse at 40% 50%,rgba(46,123,255,.14),transparent 60%);
+}
+.watermark{position:absolute;left:2%;top:50%;transform:translateY(-50%);width:min(60%,520px);opacity:.07;pointer-events:none}
+.stage-fig{position:relative;height:100%;max-height:calc(100dvh - 120px);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;z-index:1}
+.stage-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;width:100%;gap:8px 10px;margin-bottom:6px}
+.stage-top h2{font-family:var(--display);font-weight:600;font-size:clamp(18px,1.7vw,22px);line-height:1.1;margin:0;white-space:nowrap}
+.stage-top h2 span{color:var(--tenue)}
+.views{display:flex;border:1px solid var(--linea-oscura);border-radius:999px;padding:3px;flex:none}
+.views button{border:0;background:none;color:var(--claro-2);padding:6px 14px;font-weight:600;font-size:13px;border-radius:999px}
+.views button[aria-pressed="true"]{background:#fff;color:var(--tinta)}
+.fig-wrap{flex:1;min-height:0;width:100%;display:flex;justify-content:center}
+.fig-wrap svg{height:100%;max-height:560px;width:auto;max-width:100%;overflow:visible}
+.cap{font-size:14px;text-align:center;min-height:44px;margin-top:8px;color:var(--claro-2)}
+.cap b{font-family:var(--display);font-weight:600;font-size:17px;display:block;line-height:1.2;color:#fff;margin-bottom:2px}
+
+.sil-skin{fill:url(#skinG)}
+.hit{fill:transparent;stroke:transparent;stroke-width:1.5;cursor:default}
+.picking .hit{cursor:pointer}
+.picking .hit:hover,.picking .hit:focus{fill:rgba(46,123,255,.3);stroke:#fff;stroke-dasharray:3 3;outline:none}
+.hit.on{fill:rgba(46,123,255,.12)}
+.picking .hit.on{fill:rgba(46,123,255,.45)}
+.stencil path,.stencil rect{vector-effect:non-scaling-stroke}
+.stencil.draw .ln{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 1s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+
+/* ficha */
+.ticket{
+  position:relative;z-index:1;background:var(--hoja);color:var(--tinta);border-radius:16px;padding:22px 20px 20px;
+  box-shadow:0 24px 50px -20px rgba(0,0,0,.6);max-height:calc(100dvh - 120px);overflow-y:auto;
+}
+.ticket h2{font-family:var(--display);font-weight:600;font-size:20px;line-height:1.1;margin:0}
+.ticket .sub{font-size:13px;color:var(--muted);margin:4px 0 12px}
+.t-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--hilo);font-size:14px}
+.t-row dt{color:var(--muted)}
+.t-row dd{margin:0;overflow-wrap:anywhere;line-height:1.35;font-weight:500}
+.t-row dd.empty::after{content:"";display:block;height:14px;border-bottom:1.5px dashed var(--hilo);width:80%}
+.t-row dd.fresh{animation:inkin .7s ease-out}
+@keyframes inkin{from{background:var(--x-suave)}to{background:transparent}}
+.mini-avail{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;max-width:170px}
+.mini-avail span{font-size:10.5px;text-align:center;color:var(--muted)}
+.mini-avail i{height:8px;border-radius:2px;background:var(--papel)}
+.mini-avail i.on{background:var(--x)}
+.stamp{margin-top:14px;border-radius:14px;padding:14px 16px;background:var(--carbon);color:#fff}
+.stamp p{margin:0;font-size:13px;color:var(--claro-2)}
+.stamp .v{font-family:var(--display);font-weight:600;font-size:34px;line-height:1.1;margin:2px 0;white-space:nowrap}
+.stamp.idle{background:var(--soft);color:var(--muted);border:1.5px dashed var(--hilo)}
+.stamp.idle p{color:var(--muted)}
+.stamp.idle .v{font-size:17px;color:var(--grafito)}
+.stamp.hit-in{animation:pop .35s cubic-bezier(.3,1.5,.6,1)}
+@keyframes pop{from{transform:scale(.94);opacity:.4}to{transform:none;opacity:1}}
+.sheet-close{display:none}
+.mob-strip{display:none}
+.ficticio{font-size:12px;color:var(--tenue);text-align:center;margin:10px 0 0}
+
+/* ---------- estudio ---------- */
+.studio-band{background:var(--negro);color:#fff;padding:34px max(4vw,16px) 0;position:relative;overflow:hidden}
+.studio-band .watermark{width:300px;left:auto;right:-30px;top:50%}
+.studio-band .in{max-width:1280px;margin:0 auto;position:relative}
+.sb-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.studio-band h1{font-family:var(--display);font-weight:600;font-size:clamp(30px,3.4vw,44px);line-height:1.08;margin:0;max-width:20ch;text-wrap:balance}
+.studio-band h1 span{color:var(--tenue)}
+.studio-band p{margin:10px 0 0;max-width:58ch;color:var(--claro-2)}
+.studio-band .btn.alt{background:none;color:#fff;border-color:var(--linea-oscura)}
+.studio-band .btn.alt:hover{border-color:var(--grafito)}
+.tabs{display:flex;gap:6px;margin-top:24px;overflow-x:auto;padding-bottom:18px}
+.tabs button{border:1px solid var(--linea-oscura);background:none;color:#fff;padding:9px 16px;font-weight:600;border-radius:999px;white-space:nowrap;font-size:14px}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--tinta);border-color:#fff}
+.count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--x);color:#fff;font-size:12px;margin-left:8px}
+.studio-body{max-width:1280px;margin:0 auto;padding:26px max(4vw,16px) 60px}
+
+.inbox{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;align-items:start}
+.filters{display:flex;gap:6px;margin-bottom:12px}
+.fbtn{border:1px solid var(--hilo);background:var(--hoja);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13.5px}
+.fbtn[aria-pressed="true"]{background:var(--carbon);color:#fff;border-color:var(--carbon)}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{text-align:left;border:1.5px solid var(--hilo);background:var(--hoja);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;box-shadow:var(--shadow)}
+.item:hover{border-color:var(--claro-2)}
+.item[aria-current="true"]{border-color:var(--x);box-shadow:0 0 0 3px var(--x-suave)}
+.item b{font-weight:700}
+.item .t{font-family:var(--display);font-weight:600;font-size:17px;grid-row:span 2;align-self:center;white-space:nowrap}
+.item .snip{color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .meta{grid-column:1/-1;display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--papel);color:var(--grafito)}
+.tag.new{background:var(--x-suave);color:var(--x-texto)}
+.tag.ok{background:var(--verde-bg);color:var(--verde)}
+
+.detail{background:var(--hoja);border:1px solid var(--hilo);border-radius:16px;padding:26px 28px;box-shadow:var(--shadow)}
+.d-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.detail h2{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.1;margin:0}
+.when{color:var(--muted);font-size:14px;margin-top:6px}
+.d-grid{display:grid;grid-template-columns:150px minmax(0,1fr);gap:22px;margin-top:20px}
+.d-fig{background:var(--negro);border-radius:14px;padding:14px 8px;display:flex;justify-content:center;align-items:center;background-image:radial-gradient(ellipse at 50% 45%,rgba(46,123,255,.18),transparent 65%)}
+.d-fig svg{width:100%;height:auto;max-height:300px}
+.idea{font-size:18px;line-height:1.5;margin:0 0 14px;max-width:60ch;font-weight:500}
+.summary{border:1px solid var(--hilo);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;background:var(--soft);flex-wrap:wrap}
+.summary p{margin:0;flex:1 1 240px;font-weight:500}
+.summary small{display:block;color:var(--x-texto);font-weight:700;font-size:12.5px;margin-bottom:2px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 18px;margin:16px 0 0}
+.facts span{display:block;color:var(--muted);font-size:12.5px}
+.facts b{font-weight:600}
+.sec{font-family:var(--display);font-weight:600;font-size:18px;margin:28px 0 12px;line-height:1.2}
+.refs{display:flex;gap:10px;flex-wrap:wrap}
+.refs img{width:100px;height:100px;object-fit:cover;border-radius:12px;border:1px solid var(--hilo)}
+.none{color:var(--muted);font-size:14px}
+.arts{display:flex;flex-direction:column;gap:8px}
+.arow{display:grid;grid-template-columns:22px 130px minmax(0,1fr) 110px 100px;gap:12px;align-items:center;padding:12px 14px;border:1.5px solid var(--hilo);border-radius:14px;cursor:pointer;background:var(--hoja)}
+.arow:hover{border-color:var(--claro-2)}
+.arow:has(input:checked){border-color:var(--x);background:var(--x-suave)}
+.arow input{accent-color:var(--x);width:18px;height:18px;margin:0}
+.arow .n b{display:block;font-weight:700}
+.arow .n small{font-size:12px;color:var(--muted)}
+.reco{display:inline-block;font-size:11.5px;font-weight:700;color:var(--verde);background:var(--verde-bg);padding:1px 8px;border-radius:999px}
+.meter{height:8px;background:var(--papel);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--tinta);border-radius:99px}
+.arow:has(input:checked) .meter i{background:var(--x)}
+.arow .h{font-family:var(--display);font-weight:600;font-size:17px;line-height:1.1;white-space:nowrap}
+.arow .h small{display:block;font-family:var(--body);font-weight:400;font-size:12px;color:var(--muted)}
+.arow .p{font-weight:600;text-align:right;white-space:nowrap}
+.slotbox{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:18px 20px;border-radius:14px;background:var(--negro);color:#fff}
+.slotbox span{font-size:13px;color:var(--claro-2);display:block;margin-bottom:2px}
+.slotbox b{font-family:var(--display);font-weight:600;font-size:20px;line-height:1.2;display:block}
+.slotbox .btn{background:#fff;color:var(--tinta);border-color:#fff}
+.slotbox .btn:hover{background:var(--hilo)}
+.slotbox .btn.alt{background:none;color:#fff;border-color:var(--linea-oscura)}
+
+.cal{background:var(--hoja);border:1px solid var(--hilo);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.cal-bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;padding:16px 18px}
+.cal-nav{display:flex;align-items:center;gap:8px}
+.cal-nav .ib{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--hilo);background:var(--hoja);color:var(--tinta)}
+.cal-nav .ib:hover:not(:disabled){border-color:var(--tinta)}
+.cal-nav .ib:disabled{opacity:.35}
+.cal-title{font-family:var(--display);font-weight:600;font-size:16px;letter-spacing:-.01em;margin:0 4px;white-space:nowrap}
+.cal-count{white-space:nowrap;font-size:12px;font-weight:600;background:var(--papel);color:var(--muted);border-radius:999px;padding:3px 10px}
+.seg{display:flex;background:var(--papel);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;padding:7px 16px;border-radius:9px;font-weight:600;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--carbon);color:#fff}
+.cal-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:0 18px 12px}
+.cal-days button{border:1px solid var(--hilo);background:var(--hoja);border-radius:12px;padding:7px 4px;font:inherit;font-size:12px;color:var(--muted);line-height:1.15;position:relative}
+.cal-days button b{display:block;font-family:var(--display);font-size:15px;color:var(--tinta);font-weight:600}
+.cal-days button[aria-pressed="true"]{background:var(--carbon);border-color:var(--carbon);color:var(--claro-2)}
+.cal-days button[aria-pressed="true"] b{color:#fff}
+.cal-days button i{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--x)}
+.cal-filters{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 14px}
+.cal-filters .fbtn{display:inline-flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.cal-scroll{overflow-x:auto;border-top:1px solid var(--hilo)}
+.cal-grid{--h:54px;display:grid;grid-template-columns:56px repeat(var(--cols),minmax(0,1fr));min-width:var(--minw,0)}
+.cal-hd{position:sticky;top:0;z-index:2;background:var(--hoja);border-bottom:1px solid var(--hilo);border-left:1px solid var(--hilo);padding:10px 10px 9px;text-align:left;font:inherit;color:inherit;border-top:0;border-right:0;min-height:56px}
+.cal-hd:first-child{border-left:0}
+button.cal-hd:hover{background:var(--soft)}
+.cal-hd b{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.cal-hd small{display:block;font-size:12px;color:var(--tenue);margin-top:2px}
+.cal-hd .daynum{font-family:var(--display);font-size:13px}
+.cal-hours{position:relative;height:calc(10 * var(--h))}
+.cal-hours span{position:absolute;right:8px;transform:translateY(-50%);font:600 11px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--tenue)}
+.cal-hours span:first-child{transform:none;top:4px!important}
+.cal-col{position:relative;height:calc(10 * var(--h));border-left:1px solid var(--hilo);
+  background-image:linear-gradient(var(--hilo) 1px,transparent 1px);background-size:100% var(--h)}
+.cal-closed{position:absolute;left:0;right:0;top:calc(4 * var(--h));height:calc(2 * var(--h));
+  background:repeating-linear-gradient(-45deg,var(--papel) 0 4px,var(--soft) 4px 8px);border-block:1px solid var(--hilo);
+  display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--tenue);letter-spacing:.04em;text-transform:uppercase}
+.cal-free{position:absolute;left:6px;right:6px;border:1.5px dashed var(--hilo);border-radius:10px;display:flex;align-items:flex-start;padding:8px 10px;font-size:12.5px;font-weight:600;color:var(--tenue)}
+.ev{position:absolute;padding:0 2px 2px;border:0;background:none;text-align:left;font:inherit;color:var(--tinta)}
+.ev > span{display:block;height:100%;overflow:hidden;border-radius:8px;padding:5px 8px 5px 9px;background:color-mix(in srgb,var(--c) 13%,#fff);
+  border-left:3px solid var(--c);transition:box-shadow .12s,transform .12s}
+.ev:hover > span,.ev:focus-visible > span{box-shadow:0 6px 18px -8px rgba(14,15,18,.35);transform:translateY(-1px)}
+.ev b{display:block;font-size:12.5px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev time{font:700 11px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;margin-right:5px;color:var(--grafito)}
+.ev small{display:block;font-size:11.5px;color:var(--muted);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.is-new > span{background:var(--x-suave);border-left-color:var(--x)}
+.ev.is-new b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--x);margin-left:6px;vertical-align:1px}
+.ev.is-pending > span{background:#fff;border:1.5px dashed var(--x);border-left:3px solid var(--x)}
+.ev.is-pending small:first-of-type{color:var(--x-texto);font-weight:600}
+.ev.just-in > span{animation:llega 1.4s ease-out 4}
+@keyframes llega{0%{box-shadow:0 0 0 0 rgba(46,123,255,.55)}100%{box-shadow:0 0 0 12px rgba(46,123,255,0)}}
+@media (prefers-reduced-motion:reduce){.ev.just-in > span{animation:none}}
+.cal-count.pend{background:var(--x-suave);color:var(--x-texto)}
+.cal-legend .sw.pend{background:#fff;border:1.5px dashed var(--x)}
+.cal-note{margin:0 18px 12px;padding:10px 14px;border-radius:12px;background:#FFF4E0;color:#6B4300;font-size:13px;line-height:1.45}
+.cal-note button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline}
+.ev.tight time,.ev.tight small + small{display:none}
+.cal-legend{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 18px;border-top:1px solid var(--hilo);font-size:12.5px;color:var(--muted)}
+.cal-legend span{display:inline-flex;align-items:center;gap:7px}
+.cal-legend .sw{width:14px;height:10px;border-radius:3px}
+.cal-legend .sw.closed{background:repeating-linear-gradient(-45deg,var(--hilo) 0 2px,var(--soft) 2px 4px)}
+
+.prow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--hilo)}
+.prow:first-child{border-top:0}
+.prow b{display:block;font-weight:600;font-size:14.5px}
+.prow small{display:block;color:var(--tenue);font-size:12px;line-height:1.3}
+.prow .tag{margin-left:6px;vertical-align:1px}
+.stepper.sm{flex:none}
+.stepper.sm button{width:34px;height:34px;font-size:18px}
+.stepper.sm output{min-width:76px;font-size:14px}
+.stepper output.up{color:var(--bad)} .stepper output.down{color:var(--verde)}
+.sub-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 0 4px;padding-top:16px;border-top:1px dashed var(--claro-2)}
+.sub-h h4{margin:0;font-size:15px;font-weight:600}
+.sub-h small{color:var(--tenue);font-size:12px}
+.cfg details{border-top:1px solid var(--hilo)}
+.cfg details:first-of-type{border-top:0}
+.cfg summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0;font-weight:600;font-size:15.5px}
+.cfg summary::-webkit-details-marker{display:none}
+.cfg summary small{font-weight:500;color:var(--tenue);font-size:12.5px}
+.cfg summary::after{content:"+";font:600 20px/1 var(--display);color:var(--grafito)}
+.cfg details[open] summary::after{content:"−"}
+.cfg details > div{padding:0 0 12px}
+.sim-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:14px}
+.sim-form label{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
+.sim-form select,.sim-form input{display:block;width:100%;margin-top:4px;min-height:42px;border:1.5px solid var(--hilo);border-radius:10px;padding:0 10px;font:inherit;font-size:14.5px;background:var(--hoja);color:var(--tinta)}
+.sim-form select:focus-visible,.sim-form input:focus-visible{outline:2px solid var(--x);outline-offset:1px}
+.sim-res .ex-row small{color:var(--tenue)}
+.sim-break{font-size:12.5px;color:var(--muted);line-height:1.55;margin:12px 0 0;padding:10px 12px;background:var(--soft);border-radius:10px}
+.rules{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--hoja);border:1px solid var(--hilo);border-radius:16px;padding:24px;box-shadow:var(--shadow)}
+.panel .sec{margin-top:0}
+.panel p.lead{margin:0 0 18px;color:var(--muted);max-width:60ch}
+.rgrid{display:grid;grid-template-columns:96px repeat(5,minmax(0,1fr));gap:10px 12px;align-items:center}
+.rgrid .hd{font-size:12.5px;font-weight:600;color:var(--muted)}
+.rgrid .nm{font-family:var(--display);font-weight:600;font-size:16px}
+.num{display:flex;flex-direction:column}
+.num output{font-weight:700;font-size:15px}
+.num output.slow{color:var(--bad)}
+.num output.fast{color:var(--verde)}
+.ex-row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--hilo);padding:10px 0}
+.ex-row b{font-family:var(--display);font-weight:600;font-size:20px}
+
+/* tiempos por tatuador */
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.who button{border:1.5px solid var(--hilo);background:var(--hoja);border-radius:14px;padding:12px 14px;text-align:left;min-height:56px}
+.who button:hover{border-color:var(--grafito)}
+.who button[aria-selected="true"]{border-color:var(--x);background:var(--x-suave)}
+.who b{display:block;font-family:var(--display);font-weight:600;font-size:16px}
+.who small{color:var(--muted);font-size:12.5px}
+.at-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.at-head h3{font-family:var(--display);font-weight:600;font-size:20px;margin:0}
+.trow{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--hilo)}
+.trow.rate{border-top:1px dashed var(--claro-2);margin-top:4px}
+.ticon svg{width:52px;height:30px;display:block}
+.tname b{display:block;font-weight:600}
+.tname .tag{display:inline-block;margin-top:4px}
+.tag.slow{background:#FBE9E7;color:var(--bad)}
+.stepper{display:flex;align-items:center;border:1.5px solid var(--hilo);border-radius:999px;padding:3px;background:var(--hoja)}
+.stepper button{width:44px;height:44px;border-radius:50%;border:0;background:var(--papel);font-size:22px;font-weight:600;line-height:1;display:grid;place-items:center}
+.stepper button:hover{background:var(--hilo)}
+.stepper button:active{background:var(--x);color:#fff}
+.stepper output{min-width:92px;text-align:center;font-family:var(--display);font-weight:600;font-size:16px;white-space:nowrap}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--carbon);color:#fff;padding:11px 20px;border-radius:999px;font-weight:600;opacity:0;transition:.2s;pointer-events:none;z-index:120}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.back-list{display:none;margin-bottom:16px;min-height:40px;padding:8px 16px}
+@media (max-width:980px){
+  .inbox.detail-open > div:first-child{display:none}
+  .inbox:not(.detail-open) .detail{display:none}
+  .back-list{display:inline-flex;align-items:center}
+  .tabs{flex-wrap:wrap}
+}
+.toast{max-width:92vw;text-align:center}
+
+.zgroup{margin:0 0 12px}
+.zgroup > span{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.zchips{display:flex;flex-wrap:wrap;gap:7px}
+.zchips .fbtn{min-height:38px;padding:6px 14px}
+.zchips.side .fbtn{min-width:110px}
+.mfig{background:var(--negro);border-radius:16px;padding:14px 0;margin-bottom:12px;background-image:radial-gradient(ellipse at 50% 45%,rgba(46,123,255,.18),transparent 65%)}
+.mfig svg{max-width:100%}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){
+  .stage{grid-template-columns:minmax(0,1fr) 250px}
+  .arow{grid-template-columns:22px minmax(0,1fr) 100px;grid-template-areas:"r n h" "r m p"}
+  .arow input{grid-area:r}.arow .n{grid-area:n}.arow .meter{grid-area:m}.arow .h{grid-area:h}.arow .p{grid-area:p}
+  .inbox{grid-template-columns:280px minmax(0,1fr)}
+  .rules{grid-template-columns:1fr}
+}
+@media (max-width:980px){
+  .client{grid-template-columns:1fr}
+  .stage{
+    position:fixed;inset:auto 0 0 0;height:88dvh;z-index:40;border-radius:20px 20px 0 0;grid-template-columns:1fr;
+    overflow-y:auto;align-items:start;transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -12px 40px rgba(0,0,0,.35)
+  }
+  .stage.open{transform:none}
+  .stage-fig{height:auto;max-height:none}
+  .fig-wrap{flex:none}
+  .stage{display:block}
+  .ticket{margin-top:16px}
+  .fig-wrap svg{height:min(52dvh,440px)}
+  .stage{padding-top:72px}
+  .stage::before{content:"";position:absolute;top:10px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--linea-oscura)}
+  .sheet-close{top:18px;right:16px;min-height:40px;padding:8px 16px}
+  .ticket{max-height:none}
+  .sheet-close{display:block;position:absolute;top:14px;right:14px;z-index:3}
+  .mob-strip{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:0;background:var(--carbon);color:#fff;padding:10px 16px;font-weight:600}
+  .mob-strip b{font-family:var(--display);font-weight:600;font-size:16px;color:#fff}
+  .only-mobile{display:block}
+  .inbox{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .sim-form{grid-template-columns:1fr}
+  .stepper.sm output{min-width:64px}
+  .cal-bar{padding:14px}
+  .cal-title{font-size:14.5px}
+  .cal-days{padding:0 14px 12px;gap:4px}
+  .cal-filters{padding:0 14px 12px;flex-wrap:nowrap;overflow-x:auto}
+  .cal-filters .fbtn{flex:none}
+  .cal-grid{--h:50px;grid-template-columns:44px repeat(var(--cols),minmax(0,1fr))}
+  .cal-hd{padding:8px 6px}
+  .cal-hd small{font-size:11px}
+  .ev > span{padding:4px 6px 4px 7px}
+  .cal-free{left:4px;right:4px;padding:6px;font-size:11.5px}
+  .who{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .who small{display:none}
+  .who button{text-align:center;padding:10px 6px}
+  .trow{grid-template-columns:44px minmax(0,1fr);row-gap:10px}
+  .ticon svg{width:44px}
+  .stepper{grid-column:1/-1;justify-content:space-between}
+  .stepper output{font-size:18px}
+  .composer{max-height:68%}
+  .bar{padding:0 12px;height:60px}
+  .client{height:calc(100dvh - 60px)}
+  .marca{gap:10px}.marca svg{height:17px}.marca span{padding-left:10px;font-size:13.5px}
+  .switch button{padding:7px 11px;font-size:13px}
+  .intro h1{font-size:28px}
+  .thread{padding-top:20px}
+  .msg{max-width:94%}
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tiles.wide{grid-template-columns:1fr 1fr}
+  .avail{grid-template-columns:50px repeat(6,minmax(0,1fr));gap:4px}
+  .result .cols{grid-template-columns:1fr}
+  .detail{padding:18px}
+  .d-grid{grid-template-columns:1fr}
+  .d-fig svg{max-height:220px}
+  .rgrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .rgrid .nm{grid-column:1/-1;margin-top:10px}
+  .rgrid .first{display:none}
+}
+@media (max-width:420px){ .marca span{display:none} }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}
+  .stencil.draw .ln{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6"/></filter>
+    <linearGradient id="skinG" gradientUnits="userSpaceOnUse" x1="30" x2="190" y1="0" y2="0"><stop offset="0" stop-color="#B9805F"/><stop offset=".3" stop-color="#E2AE8C"/><stop offset=".5" stop-color="#EDC1A2"/><stop offset=".7" stop-color="#E2AE8C"/><stop offset="1" stop-color="#B9805F"/></linearGradient>
+    <radialGradient id="skinLight" cx=".45" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="bleed"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/><feGaussianBlur stdDeviation=".25"/></filter>
+  </defs>
+</svg>
+
+<header class="bar">
+  <a class="marca" href="#" aria-label="ANAX Citas, inicio"><svg viewBox="48 148 830 205" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"><path d="M74 327 L148 174 L222 327"/><path d="M284 327 L284 174 L432 327 L432 174"/><path d="M494 327 L568 174 L642 327"/><path d="M706 174 L756 236 M800 291 L852 327"/><path d="M706 327 L852 174" stroke="#2E7BFF"/></svg><span>Citas</span></a>
+  <nav class="switch" aria-label="Cambiar vista">
+    <button id="toClient" aria-pressed="true">Pedir cita</button>
+    <button id="toStudio" aria-pressed="false">Panel del estudio</button>
+  </nav>
+</header>
+
+<!-- ============ CLIENTE ============ -->
+<main class="client" id="client">
+  <section class="chat" aria-label="Conversación para pedir cita">
+    <button class="mob-strip" id="openSheet" aria-controls="stage" aria-expanded="false"><span>Ver tu ficha y tu tatuaje</span><b id="mobEst">Abrir</b></button>
+    <div class="thread" id="thread" aria-live="polite">
+      <div class="thread-in" id="threadIn">
+        <div class="intro">
+          <p class="eyebrow">Tinta Norte Studio · Cita de tatuaje</p>
+          <h1>Pide tu cita <span class="subr">sin esperas<svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 C 50 3, 120 3, 197 7" fill="none" stroke="#2E7BFF" stroke-width="4" stroke-linecap="round"/></svg></span>. <span class="gris">Te contestamos con fecha y precio.</span></h1>
+          <p>Unas preguntas rápidas y el tatuador ya tiene todo lo que necesita. Mira cómo queda tu tatuaje en la figura mientras contestas.</p>
+        </div>
+      </div>
+    </div>
+    <div class="composer"><div class="comp-in" id="composer"></div></div>
+  </section>
+
+  <aside class="stage" id="stage" aria-label="Tu tatuaje y tu ficha">
+    <button class="btn alt sheet-close" id="closeSheet">Cerrar</button>
+    <svg class="watermark" viewBox="670 140 220 220" aria-hidden="true" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"><path d="M706 174 L756 236 M800 291 L852 327"/><path d="M706 327 L852 174" stroke="#2E7BFF"/></svg>
+    <div class="stage-fig">
+      <div class="stage-top">
+        <h2>Sobre la piel <span>a escala</span></h2>
+        <div class="views" role="group" aria-label="Vista de la figura">
+          <button data-view="front" aria-pressed="true">Delante</button>
+          <button data-view="back" aria-pressed="false">Detrás</button>
+        </div>
+      </div>
+      <div class="fig-wrap" id="bigFig"></div>
+      <div class="cap" id="figCap"></div>
+    </div>
+    <div class="ticket" id="ticket">
+      <h2>Ficha</h2>
+      <p class="sub">Se rellena sola. Es justo lo que le llega al estudio.</p>
+      <dl id="tRows" style="margin:0"></dl>
+      <div class="stamp idle" id="stamp"></div>
+      <p class="ficticio">Estudio y datos de ejemplo, ficticios.</p>
+    </div>
+  </aside>
+</main>
+
+<!-- ============ ESTUDIO ============ -->
+<div id="studio" hidden>
+  <header class="studio-band">
+    <svg class="watermark" viewBox="670 140 220 220" aria-hidden="true" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"><path d="M706 174 L756 236 M800 291 L852 327"/><path d="M706 327 L852 174" stroke="#2E7BFF"/></svg>
+    <div class="in">
+      <div class="sb-top">
+        <div>
+          <p class="eyebrow" style="color:var(--claro-2)">Tinta Norte Studio · Panel</p>
+          <h1>Solicitudes que llegan <span class="subr" style="color:#fff">completas<svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 C 50 3, 120 3, 197 7" fill="none" stroke="#2E7BFF" stroke-width="4" stroke-linecap="round"/></svg></span>. <span>Con el tiempo ya calculado.</span></h1>
+          <p>Cada petición trae la idea, la zona, el tamaño y cuándo puede venir. Tú revisas, eliges hueco y listo.</p>
+        </div>
+        <button class="btn alt" id="resetDemo">Restablecer datos de ejemplo</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="inbox">Bandeja<span class="count" id="newCount">0</span></button>
+        <button role="tab" aria-selected="false" data-tab="week">Agenda</button>
+        <button role="tab" aria-selected="false" data-tab="rules">Precios y tiempos</button>
+      </div>
+    </div>
+  </header>
+  <main class="studio-body">
+    <section id="pane-inbox" role="tabpanel">
+      <div class="inbox" id="inbox">
+        <div>
+          <div class="filters" id="filters">
+            <button class="fbtn" data-f="all" aria-pressed="true">Todas</button>
+            <button class="fbtn" data-f="nueva" aria-pressed="false">Nuevas</button>
+            <button class="fbtn" data-f="agendada" aria-pressed="false">Agendadas</button>
+          </div>
+          <div class="list" id="list"></div>
+        </div>
+        <article class="detail" id="detail"></article>
+      </div>
+    </section>
+    <section id="pane-week" role="tabpanel" hidden><div class="cal" id="week"></div></section>
+    <section id="pane-rules" role="tabpanel" hidden>
+      <div class="rules">
+        <div>
+          <div class="panel ref">
+            <h2 class="sec">¿Cuánto tarda cada uno?</h2>
+            <p class="lead">Piensa en un tatuaje de referencia: <b>10 × 10 cm en el antebrazo</b>. Pon con + y − lo que tardaría cada tatuador según el relleno. Con eso calculamos solos cualquier tamaño, zona o estilo.</p>
+            <div class="who" id="who" role="tablist" aria-label="Elegir tatuador"></div>
+          </div>
+          <div class="panel" id="artistTimes" style="margin-top:16px"></div>
+        </div>
+        <div>
+          <div class="panel" id="sim"></div>
+          <div class="panel cfg" id="studioConf" style="margin-top:16px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ================= DATOS (ficticios) ================= */
+const DEFAULT_ARTISTS = [
+  {id:'marta', name:'Marta', tagline:'Línea fina y lettering', rate:90, styles:['fineline','lettering'], mult:{linea:.85,suave:1,densa:1.25,solido:1.1,color:1.15}},
+  {id:'iker',  name:'Iker',  tagline:'Realismo y blackwork',   rate:110, styles:['realismo','blackwork'], mult:{linea:1,suave:.95,densa:.9,solido:1,color:1.2}},
+  {id:'noa',   name:'Noa',   tagline:'Tradicional y color',    rate:100, styles:['tradicional','acuarela'], mult:{linea:1,suave:1.05,densa:1.1,solido:.9,color:.9}},
+];
+const STYLES = {
+  fineline:{label:'Línea fina',f:.9}, tradicional:{label:'Tradicional',f:1}, realismo:{label:'Realismo',f:1.5},
+  blackwork:{label:'Blackwork',f:1.1}, lettering:{label:'Lettering',f:.8}, acuarela:{label:'Acuarela',f:1.2}, nose:{label:'Aún no lo sé',f:1.1}
+};
+const SHADING = {
+  linea:{label:'Solo línea',hint:'Contorno, sin relleno',k:.35,fill:0},
+  suave:{label:'Sombra suave',hint:'Degradados ligeros',k:.8,fill:.14},
+  densa:{label:'Sombra densa',hint:'Mucho negro y volumen',k:1.3,fill:.32},
+  solido:{label:'Relleno sólido',hint:'Negro plano',k:1,fill:.55},
+  color:{label:'Color',hint:'Relleno a color',k:1.4,fill:.3}
+};
+const KIND = {nuevo:{label:'Es nuevo',f:1}, cover:{label:'Tapar uno que tengo',f:1.35}, retoque:{label:'Retocar uno mío',f:.5}};
+const ZBASE = {
+  cuello:{n:'Cuello',f:1.3}, nuca:{n:'Nuca',f:1.15}, pecho:{n:'Pecho',f:1.1}, abdomen:{n:'Abdomen',f:1.2}, cadera:{n:'Cadera',f:1.1},
+  hombro:{n:'Hombro',f:1.05}, brazo:{n:'Brazo',f:1}, antebrazo:{n:'Antebrazo',f:1}, mano:{n:'Mano',f:1.35},
+  costillas:{n:'Costillas',f:1.3}, muslo:{n:'Muslo',f:1}, gemelo:{n:'Pierna',f:1.05}, pie:{n:'Pie',f:1.3},
+  espaldaAlta:{n:'Espalda alta',f:1}, espaldaBaja:{n:'Espalda baja',f:1.05}, gluteo:{n:'Glúteo',f:1.1}
+};
+const DAYS = ['Lun','Mar','Mié','Jue','Vie','Sáb'];
+const DAYS_L = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+/* ================= FIGURA ================= */
+const W = 220, CM = 400/170; // 400 unidades de alto ≈ 170 cm
+// Silueta humana: media figura (lado izquierdo de la imagen) que se refleja para el otro lado
+const HALF = 'M110 4 C96 4 90 16 91 30 C92 44 97 54 102 58 L102 68 C96 74 80 78 68 84 C58 88 54 98 53 110 C52 130 48 150 47 168 C45 190 41 210 40 230 C38 240 36 252 40 264 C44 270 50 268 52 260 C53 250 52 240 51 232 C53 212 57 194 60 172 C62 156 66 140 70 122 C72 140 76 160 79 180 C79 198 74 212 73 228 C71 260 76 292 83 318 C80 340 81 370 89 396 C84 404 80 412 86 416 C94 419 102 418 104 414 C103 404 102 398 102 394 C104 370 106 344 104 320 C106 290 108 260 110 240 Z';
+const mirror = d => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_,x,y) => `${W - +x} ${y}`);
+const SIL = [['p',HALF],['p',mirror(HALF)]];
+const HAIR = {
+  front:'M90 32 C88 12 99 2 110 2 C121 2 132 12 130 32 C127 22 120 15 110 15 C100 15 93 22 90 32 Z',
+  back:'M90 34 C87 12 99 2 110 2 C121 2 133 12 130 34 C130 44 126 52 120 56 L100 56 C94 52 90 44 90 34 Z'
+};
+const DETAIL = {
+  front:'M86 84 q12 6 22 3 M134 84 q-12 6 -22 3 M84 124 q13 9 25 1 M136 124 q-13 9 -25 1 M110 136 v44 M96 150 h8 M116 150 h8 M96 166 h8 M116 166 h8 M107 190 q3 3 6 0 M90 228 q10 8 20 12 M130 228 q-10 8 -20 12 M88 312 q6 5 13 1 M132 312 q-6 5 -13 1 M95 50 q15 8 30 0',
+  back:'M110 72 v150 M86 100 q4 20 18 26 M134 100 q-4 20 -18 26 M96 198 q14 6 28 0 M110 222 v18 M86 240 q12 6 23 0 M134 240 q-12 6 -23 0 M90 318 q7 -4 13 0 M130 318 q-7 -4 -13 0'
+};
+const shape = ([t,a], extra='') => t==='e' ? `<ellipse cx="${a[0]}" cy="${a[1]}" rx="${a[2]}" ry="${a[3]}" ${extra}/>`
+  : t==='r' ? `<rect x="${a[0]}" y="${a[1]}" width="${a[2]}" height="${a[3]}" rx="${a[4]}" ${extra}/>` : `<path d="${a}" ${extra}/>`;
+const FIG = {
+  front:{single:[['cuello','r',[100,58,20,16,5]],['pecho','r',[76,84,68,48,14]],['abdomen','r',[83,134,54,62,12]],['cadera','r',[79,198,62,36,12]]],
+    pair:[['hombro','e',[64,96,12,13]],['brazo','r',[49,110,19,56,9]],['antebrazo','r',[42,172,18,58,9]],['mano','e',[46,248,8,15]],
+      ['costillas','r',[70,128,12,54,6]],['muslo','r',[76,240,30,76,14]],['gemelo','r',[84,322,19,70,9]],['pie','e',[94,410,11,7]]], left:'derecho'},
+  back:{single:[['nuca','r',[100,58,20,16,5]],['espaldaAlta','r',[76,82,68,62,14]],['espaldaBaja','r',[80,146,60,52,12]],['gluteo','r',[77,200,66,38,14]]],
+    pair:[['hombro','e',[64,96,12,13]],['brazo','r',[49,110,19,56,9]],['antebrazo','r',[42,172,18,58,9]],['mano','e',[46,248,8,15]],
+      ['costillas','r',[70,128,12,54,6]],['muslo','r',[76,240,30,76,14]],['gemelo','r',[84,322,19,70,9]],['pie','e',[94,410,11,7]]], left:'izquierdo'}
+};
+function zoneList(view){
+  const v = FIG[view], out = [], other = v.left==='derecho' ? 'izquierdo' : 'derecho';
+  v.single.forEach(([b,t,a]) => out.push({id:`${view}-${b}`, base:b, t, a, view, label:ZBASE[b].n}));
+  v.pair.forEach(([b,t,a]) => {
+    const fem = b==='mano' || b==='gemelo';
+    const side = s => fem ? s.replace(/o$/,'a') : s;
+    const suf = ['costillas','pie','mano'].includes(b) ? '' : (view==='front' ? ', por delante' : ', por detrás');
+    const name = s => b==='costillas' ? `Costillas, lado ${s}` : `${ZBASE[b].n} ${side(s)}`;
+    const mir = t==='r' ? [W-a[0]-a[2],a[1],a[2],a[3],a[4]] : [W-a[0],a[1],a[2],a[3]];
+    out.push({id:`${view}-${b}-L`, base:b, t, a, view, label:name(v.left)+suf});
+    out.push({id:`${view}-${b}-R`, base:b, t, a:mir, view, label:name(other)+suf});
+  });
+  return out;
+}
+function sideWord(base, s, view){
+  const v = FIG[view].left, other = v==='derecho' ? 'izquierdo' : 'derecho';
+  const w = s==='L' ? v : other, fem = base==='mano' || base==='gemelo';
+  const word = fem ? w.replace(/o$/,'a') : w;
+  return (base==='costillas' ? 'Lado ' + word : word[0].toUpperCase() + word.slice(1));
+}
+const ALLZ = Object.fromEntries([...zoneList('front'),...zoneList('back')].map(z => [z.id,z]));
+const zCenter = z => z.t==='r' ? [z.a[0]+z.a[2]/2, z.a[1]+z.a[3]/2] : [z.a[0], z.a[1]];
+
+function motif(style){
+  if (style==='lettering') return `<path class="ln" d="M-.42 -.12 q.1 -.14 .2 0 t.2 0 t.2 0 t.2 0 M-.42 .12 q.1 -.14 .2 0 t.2 0 t.2 0"/>`;
+  if (style==='fineline') return `<path class="ln" d="M-.42 .42 C-.15 .2 .1 -.05 .42 -.42"/><path class="ln" d="M-.2 .22 q-.14 -.02 -.18 -.14 q.14 0 .18 .14 M0 .04 q.02 -.15 .14 -.2 q0 .14 -.14 .2 M.18 -.17 q-.14 -.02 -.18 -.14 q.14 0 .18 .14"/>`;
+  return `<path class="ln" d="M0 0 m-.04 0 a.04 .04 0 1 1 .08 0 a.1 .1 0 1 1 -.2 0 a.17 .17 0 1 1 .34 0 a.25 .25 0 1 1 -.5 0 a.33 .33 0 1 1 .66 0"/><path class="ln" d="M-.33 .3 q-.08 .1 -.04 .16 M.3 .32 q.1 .06 .12 .14"/>`;
+}
+let figN = 0;
+function figureSVG(view, sel, o={}){
+  const id = 'f'+(figN++);
+  const z = sel ? ALLZ[sel] : null;
+  const showSt = z && z.view===view && o.size;
+  let st = '';
+  if (showSt){
+    const [cx,cy] = zCenter(z), s = o.size*CM, sh = SHADING[o.shading] || SHADING.linea;
+    const fill = o.shading==='color' ? `rgba(46,123,255,${sh.fill+.08})` : `rgba(46,123,255,${sh.fill})`;
+    st = `<g class="stencil ${o.draw?'draw':''}" clip-path="url(#${id}c)" filter="url(#bleed)">
+      <g transform="translate(${cx} ${cy}) scale(${s})" fill="none" stroke="#2E7BFF" stroke-width="1.8" stroke-linecap="round">
+        <rect class="ln" x="-.5" y="-.5" width="1" height="1" stroke-dasharray="4 3" fill="${fill}"/>
+        ${motif(o.style)}
+      </g></g>`;
+  }
+  const hits = zoneList(view).map(zz => {
+    const on = zz.id===sel ? ' on' : '';
+    const at = o.pick ? `tabindex="0" role="button" aria-label="${zz.label}" data-zone="${zz.id}"` : '';
+    return shape([zz.t==='r'?'r':'e', zz.a], `class="hit${on}${o.pick&&!sel?'':''}" ${at}`).replace('/>', o.pick?`><title>${zz.label}</title></${zz.t==='r'?'rect':'ellipse'}>`:'/>');
+  }).join('');
+  return `<svg viewBox="-6 -4 ${W+12} 430" class="${o.pick?'picking':''}" role="${o.pick?'group':'img'}" aria-label="${o.pick?'Elige la zona del cuerpo':'Figura con la zona marcada'}">
+    <defs><clipPath id="${id}c">${SIL.map(s=>shape(s)).join('')}</clipPath></defs>
+    <g>${SIL.map(s=>shape(s,'fill="#2C2E34" stroke="#2C2E34" stroke-width="3" stroke-linejoin="round"')).join('')}</g>
+    <g class="sil-skin">${SIL.map(s=>shape(s,'stroke="url(#skinG)" stroke-width=".8"')).join('')}</g>
+    <g clip-path="url(#${id}c)"><ellipse cx="110" cy="150" rx="70" ry="210" fill="url(#skinLight)"/></g>
+    <path d="${HAIR[view]}" fill="#1A1B20"/>
+    <path d="${DETAIL[view]}" fill="none" stroke="#8A5A43" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+    ${st}
+    <g>${hits}</g>
+  </svg>`;
+}
+
+/* ================= ESTADO ================= */
+const LS = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k)) ?? d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let ARTISTS = LS.get('aguja.artists', null) || structuredClone(DEFAULT_ARTISTS);
+function seedRequests(){
+  const now = Date.now(), h = 3600e3;
+  return [
+    {id:'r1',createdAt:now-2.5*h,status:'nueva',name:'Laura G.',idea:'Una rama de olivo que baje por el antebrazo, muy fina y delicada, con alguna hoja suelta.',refs:[],style:'fineline',zone:'front-antebrazo-R',size:16,shading:'linea',kind:'nuevo',artist:'any',avail:{1:['t'],3:['t'],5:['m']},phone:'600 000 001',ig:'@laura.ejemplo'},
+    {id:'r2',createdAt:now-6*h,status:'nueva',name:'Dani R.',idea:'Retrato realista de mi perro, un border collie, mirando de frente. Tengo varias fotos buenas.',refs:[],style:'realismo',zone:'back-gemelo-R',size:15,shading:'densa',kind:'nuevo',artist:'iker',avail:{0:['m'],2:['m','t'],4:['m']},phone:'600 000 002',ig:''},
+    {id:'r3',createdAt:now-26*h,status:'nueva',name:'Sofía M.',idea:'Quiero tapar un nombre que tengo en la muñeca con una golondrina tradicional.',refs:[],style:'tradicional',zone:'front-antebrazo-L',size:8,shading:'color',kind:'cover',artist:'noa',avail:{1:['m','t'],2:['t'],4:['t']},phone:'600 000 003',ig:'@sofi.ejemplo'},
+    {id:'r4',createdAt:now-50*h,status:'agendada',name:'Hugo P.',idea:'La frase “sin prisa” en las costillas, con letra escrita a mano.',refs:[],style:'lettering',zone:'front-costillas-R',size:12,shading:'linea',kind:'nuevo',artist:'marta',avail:{0:['t'],3:['m']},phone:'600 000 004',ig:''},
+  ];
+}
+function seedBookings(){
+  const B = (artist,day,block,start,dur,client,what,req) => ({artist,day,block,start,dur,client,what,req});
+  return [
+    B('marta',0,'m',600,150,'Paula V.','Flor línea fina'), B('marta',0,'t',960,120,'Hugo P.','Lettering “sin prisa”','r4'),
+    B('marta',2,'m',630,90,'Irene C.','Lettering clavícula'), B('marta',2,'t',1020,60,'Álex S.','Retoque'),
+    B('iker',0,'m',600,240,'Jordi V.','Manga realismo 3/4'), B('iker',0,'t',960,240,'Jordi V.','Manga realismo 3/4'),
+    B('iker',3,'m',600,210,'Marc R.','Retrato'), B('iker',4,'t',960,240,'Toni F.','Blackwork espalda'),
+    B('noa',1,'m',600,180,'Elena R.','Pantera tradicional'), B('noa',3,'t',990,150,'Clara C.','Rosa a color'),
+    B('noa',5,'m',600,240,'Flash day','Abierto sin cita'),
+  ];
+}
+let REQUESTS = LS.get('aguja.requests', null) || seedRequests();
+let BOOKINGS = LS.get('aguja.bookings2', null) || seedBookings();
+const DEF_F = {styles:Object.fromEntries(Object.entries(STYLES).map(([k,v]) => [k,v.f])), zones:Object.fromEntries(Object.entries(ZBASE).map(([k,v]) => [k,v.f])), kinds:Object.fromEntries(Object.entries(KIND).map(([k,v]) => [k,v.f]))};
+const CONF_DEF = {minPrice:60, sessionMax:300, margin:15, styles:{}, zones:{}, kinds:{}};
+let CONF = Object.assign({}, CONF_DEF, LS.get('aguja.conf', {}));
+function applyConf(){
+  for (const k in STYLES) STYLES[k].f = CONF.styles?.[k] ?? DEF_F.styles[k];
+  for (const k in ZBASE) ZBASE[k].f = CONF.zones?.[k] ?? DEF_F.zones[k];
+  for (const k in KIND) KIND[k].f = CONF.kinds?.[k] ?? DEF_F.kinds[k];
+}
+applyConf();
+const save = () => { LS.set('aguja.conf',CONF); LS.set('aguja.requests',REQUESTS); LS.set('aguja.bookings2',BOOKINGS); LS.set('aguja.artists',ARTISTS); };
+
+/* ================= ESTIMACIÓN ================= */
+const artistById = id => ARTISTS.find(a => a.id===id);
+function estimate(r, aid){
+  const a = artistById(aid), zf = ZBASE[ALLZ[r.zone]?.base]?.f ?? 1;
+  const mins = 30 + r.size*r.size*.75 * SHADING[r.shading].k * STYLES[r.style].f * zf * KIND[r.kind||'nuevo'].f * a.mult[r.shading] * (a.sty?.[r.style] ?? 1);
+  const q = m => Math.max(30, Math.round(m/15)*15);
+  const low = q(mins*(1-CONF.margin/100)), high = q(mins*(1+CONF.margin/100)), sessions = Math.max(1, Math.ceil(high/CONF.sessionMax));
+  const pr = m => Math.max(CONF.minPrice, Math.round(m/60*a.rate/10)*10);
+  return {mins, low, high, sessions, priceLow:pr(low), priceHigh:pr(high), artist:a};
+}
+function bestArtist(r){
+  if (r.artist && r.artist!=='any') return r.artist;
+  return ARTISTS.map(a => ({a, s:estimate(r,a.id).mins*(a.styles.includes(r.style)?.8:1)})).sort((x,y)=>x.s-y.s)[0].a.id;
+}
+const hh = m => (Math.round(m/60*2)/2).toString().replace('.',',');
+const range = e => hh(e.low)===hh(e.high) ? `${hh(e.high)} h` : `${hh(e.low)}–${hh(e.high)} h`;
+function suggestSlot(r, aid, extra = []){
+  const e = estimate(r,aid), need = e.high/e.sessions > 240 ? ['m','t'] : null;
+  const busy = (d,b) => BOOKINGS.some(k => k.artist===aid && k.day===d && k.block===b) || extra.some(k => k.artist===aid && k.day===d && k.block===b);
+  for (let d=0; d<6; d++){
+    const av = r.avail[d] || [];
+    if (need){ if (need.every(b => av.includes(b) && !busy(d,b))) return {day:d,blocks:need,sessions:e.sessions}; }
+    else for (const b of ['m','t']) if (av.includes(b) && !busy(d,b)) return {day:d,blocks:[b],sessions:e.sessions};
+  }
+  return null;
+}
+function slotBookings(r, pick, slot){
+  const per = Math.max(60, Math.round(estimate(r,pick).high/slot.sessions/15)*15);
+  return slot.blocks.map((b,i) => ({artist:pick, day:slot.day, block:b, start:b==='m'?600:960,
+    dur: slot.blocks.length===2 ? (i===0 ? 240 : Math.min(240, Math.max(60, per-240))) : Math.min(240, per),
+    client:r.name, what:`${STYLES[r.style].label} · ${r.size} cm`, req:r.id}));
+}
+/* Cada solicitud nueva entra sola en la agenda como «por confirmar», en su primer hueco libre */
+function pendingPlan(){
+  const extra = [], out = {};
+  REQUESTS.filter(r => r.status==='nueva').sort((a,b) => a.createdAt-b.createdAt).forEach(r => {
+    const pick = chosen[r.id] || bestArtist(r), slot = suggestSlot(r, pick, extra);
+    const bs = slot ? slotBookings(r, pick, slot).map(b => ({...b, pending:true, recent: Date.now()-r.createdAt < 180e3})) : [];
+    extra.push(...bs); out[r.id] = {pick, slot, bs};
+  });
+  return out;
+}
+const WEEK = (() => { const d = new Date(); d.setDate(d.getDate() + (7-((d.getDay()+6)%7))); d.setHours(0,0,0,0);
+  return DAYS.map((_,i) => { const x = new Date(d); x.setDate(d.getDate()+i); return x; }); })();
+const dayLabel = i => `${DAYS_L[i]} ${WEEK[i].getDate()}`;
+const slotText = s => `${dayLabel(s.day)}, ${s.blocks.length===2 ? 'día completo' : s.blocks[0]==='m' ? 'por la mañana' : 'por la tarde'}`;
+function calSummary(r, aid){
+  const e = estimate(r, aid), z = ALLZ[r.zone]?.label.toLowerCase() ?? '';
+  const idea = r.idea.length > 48 ? r.idea.slice(0,46).trim().replace(/[.,;]$/,'')+'…' : r.idea.replace(/\.$/,'')+'.';
+  const kind = r.kind==='cover' ? ', tapado' : r.kind==='retoque' ? ', retoque' : '';
+  return `${r.name}: ${idea} ${STYLES[r.style].label}, ${z}, ${r.size} cm, ${SHADING[r.shading].label.toLowerCase()}${kind}. ${range(e)}${e.sessions>1?`, ${e.sessions} sesiones`:''}. Tel. ${r.phone}`;
+}
+function availText(av){
+  const p = DAYS.map((d,i) => { const x = av[i]||[]; return x.length ? `${d} ${x.length===2?'todo el día':x[0]==='m'?'mañana':'tarde'}` : null; }).filter(Boolean);
+  return p.length===6 && p.every(s => s.includes('todo')) ? 'Cualquier día' : p.join(', ');
+}
+
+/* ================= UTILIDADES ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2300); }
+function rel(ts){ const m=(Date.now()-ts)/6e4; if(m<1)return 'ahora mismo'; if(m<60)return `hace ${Math.round(m)} min`; const h=m/60; if(h<24)return `hace ${Math.round(h)} h`; const d=Math.round(h/24); return d===1?'ayer':`hace ${d} días`; }
+function copy(t,msg){ (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(()=>toast(msg),()=>toast('No se pudo copiar')); }
+const STYLE_ICON = {
+  fineline:'<path d="M10 36 C30 30 50 14 80 8" stroke-width="1.5"/><path d="M34 27 q-6 -8 2 -12 q4 8 -2 12 M52 18 q-2 -9 7 -10 q0 9 -7 10" stroke-width="1.5"/>',
+  tradicional:'<path d="M45 4 l9 18 20 3 -14 14 3 20 -18 -10 -18 10 3 -20 -14 -14 20 -3z" fill="#2E7BFF" stroke-width="3" transform="scale(.7) translate(19 2)"/>',
+  realismo:'<path d="M18 22 q27 -22 54 0 q-27 22 -54 0z" stroke-width="2"/><circle cx="45" cy="22" r="8" fill="#0E0F12"/><circle cx="48" cy="19" r="2.2" fill="#fff" stroke="none"/>',
+  blackwork:'<path d="M20 38 L45 6 L70 38 Z" fill="#0E0F12"/><path d="M32 38 L45 20 L58 38" stroke="#fff" stroke-width="2"/>',
+  lettering:'<text x="45" y="34" text-anchor="middle" font-family="Unbounded, sans-serif" font-weight="600" font-size="34" fill="#0E0F12" stroke="none">Aa</text>',
+  acuarela:'<circle cx="38" cy="24" r="14" fill="#2E7BFF" opacity=".35" stroke="none"/><circle cx="52" cy="20" r="12" fill="#2E7BFF" opacity=".6" stroke="none"/><circle cx="50" cy="30" r="9" fill="#0E0F12" opacity=".25" stroke="none"/>',
+  nose:'<text x="45" y="36" text-anchor="middle" font-family="Unbounded, sans-serif" font-weight="600" font-size="38" fill="#0E0F12" stroke="none">?</text>'
+};
+const SHADE_ICON = {
+  linea:'<circle cx="45" cy="22" r="17" stroke-width="2.5"/>',
+  suave:'<defs><radialGradient id="gs" cx=".35" cy=".35"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9b8f84"/></radialGradient></defs><circle cx="45" cy="22" r="17" fill="url(#gs)" stroke-width="2.5"/>',
+  densa:'<defs><radialGradient id="gd" cx=".35" cy=".35"><stop offset="0" stop-color="#a89c90"/><stop offset=".55" stop-color="#2a211c"/><stop offset="1" stop-color="#0E0F12"/></radialGradient></defs><circle cx="45" cy="22" r="17" fill="url(#gd)" stroke-width="2.5"/>',
+  solido:'<circle cx="45" cy="22" r="17" fill="#0E0F12"/>',
+  color:'<path d="M45 5a17 17 0 0 1 0 34z" fill="#2E7BFF"/><path d="M45 5a17 17 0 0 0 0 34z" fill="#9EC2FF"/><circle cx="45" cy="22" r="17" stroke-width="2.5"/>'
+};
+const icon = g => `<svg viewBox="0 0 90 44" fill="none" stroke="#0E0F12" aria-hidden="true">${g}</svg>`;
+function sizeCompare(cm){
+  if (cm<=4) return 'Como una moneda grande'; if (cm<=8) return 'Como una tarjeta de crédito'; if (cm<=13) return 'Como la palma de la mano';
+  if (cm<=20) return 'Como medio antebrazo'; if (cm<=30) return 'Como un antebrazo entero'; return 'Pieza grande: espalda o pierna';
+}
+function resizeImage(file){
+  return new Promise((res,rej) => { const fr = new FileReader();
+    fr.onload = () => { const img = new Image(); img.onload = () => { const s = Math.min(1, 360/Math.max(img.width,img.height)), c = document.createElement('canvas');
+      c.width = img.width*s; c.height = img.height*s; c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',.72)); };
+      img.onerror = rej; img.src = fr.result; };
+    fr.onerror = rej; fr.readAsDataURL(file); });
+}
+
+/* ================= ESCENARIO (figura + ticket) ================= */
+let view = 'front', picking = null, lastStencilKey = '';
+function liveReq(){ return {...A, size:A._size ?? A.size, zone:A._zone ?? A.zone, kind:A.kind||'nuevo'}; }
+function renderStage(){
+  const r = liveReq();
+  const key = [r.zone,r.size,r.style,r.shading,view].join('|');
+  const draw = key !== lastStencilKey && r.zone && r.size; lastStencilKey = key;
+  $('#bigFig').innerHTML = figureSVG(view, r.zone, {pick:!!picking, size:r.size, style:r.style, shading:r.shading, draw});
+  document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view===view));
+  if (picking) bindPick($('#bigFig'));
+  const z = r.zone ? ALLZ[r.zone] : null;
+  $('#figCap').innerHTML = picking && !z ? `<b class="pulse">Toca la zona</b>Gira la figura con Delante y Detrás`
+    : z ? `<b>${esc(z.label)}</b>${r.size ? `Stencil a escala: ${r.size} cm` : 'Ahora dinos el tamaño y lo verás a escala'}`
+    : `<b>Aquí verás tu tatuaje</b>A escala, en cuanto elijas zona y tamaño`;
+}
+function bindPick(root){
+  root.querySelectorAll('[data-zone]').forEach(el => {
+    const go = () => picking(el.dataset.zone);
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+  });
+}
+document.querySelectorAll('.views button').forEach(b => b.onclick = () => { view = b.dataset.view; renderStage(); refreshMobileFig(); });
+
+const TROWS = [
+  ['name','Nombre', a => esc(a.name)],
+  ['idea','Idea', a => esc(a.idea)],
+  ['refs','Referencias', a => a.refs.length ? `<div class="thumbs" style="margin:0">${a.refs.map(s=>`<img src="${s}" alt="">`).join('')}</div>` : 'Sin referencias'],
+  ['style','Estilo', a => STYLES[a.style].label],
+  ['zone','Zona', a => esc(ALLZ[a.zone].label)],
+  ['size','Tamaño', a => `${a.size} cm`],
+  ['shading','Relleno', a => SHADING[a.shading].label],
+  ['kind','Tipo', a => KIND[a.kind].label],
+  ['artist','Tatuador', a => a.artist==='any' ? 'El que mejor encaje' : artistById(a.artist).name],
+  ['avail','Puede', a => `<div class="mini-avail">${DAYS.map(d=>`<span>${d}</span>`).join('')}${['m','t'].map(b=>DAYS.map((_,i)=>`<i class="${(a.avail[i]||[]).includes(b)?'on':''}"></i>`).join('')).join('')}</div>`],
+  ['phone','Contacto', a => esc(a.phone) + (a.ig ? `<br>${esc(a.ig)}` : '')],
+];
+let stampWas = false;
+function renderTicket(fresh){
+  $('#tRows').innerHTML = TROWS.map(([k,l,f]) => { const has = A[k] !== undefined;
+    return `<div class="t-row"><dt>${l}</dt><dd class="${has?'':'empty'} ${fresh===k||(fresh==='contact'&&k==='phone')?'fresh':''}">${has?f(A):''}</dd></div>`; }).join('');
+  const r = liveReq(), st = $('#stamp');
+  if (r.style && r.zone && r.size && r.shading){
+    const e = estimate(r, bestArtist(r));
+    st.className = 'stamp' + (stampWas ? '' : ' hit-in'); stampWas = true;
+    st.innerHTML = `<p>Tiempo estimado${r.artist && r.artist!=='any' ? ` con ${esc(e.artist.name)}` : ''}</p><div class="v">${range(e)}</div><p>${e.sessions>1?`${e.sessions} sesiones`:'Una sesión'}, ${e.priceLow}–${e.priceHigh} €</p>`;
+    $('#mobEst').textContent = range(e);
+  } else {
+    stampWas = false;
+    const miss = [['style','estilo'],['zone','zona'],['size','tamaño'],['shading','relleno']].filter(([k]) => !r[k]).map(x=>x[1]);
+    st.className = 'stamp idle';
+    st.innerHTML = `<p>Tiempo estimado</p><div class="v">Falta ${miss.length===1?'un dato':miss.length+' datos'}</div><p>${miss.join(', ').replace(/, ([^,]*)$/,' y $1')}</p>`;
+    $('#mobEst').textContent = 'Abrir';
+  }
+}
+function refreshAll(fresh){ renderStage(); renderTicket(fresh); }
+
+/* ================= CHAT ================= */
+let A = {}, stepIdx = 0;
+const blocks = [];
+const STEPS = [
+  {id:'name', ask:()=>['Buenas. Soy el asistente de citas de Tinta Norte Studio.','¿Cómo te llamas?'],
+   ui:done => textInput('Tu nombre', v => v.length>=2 ? null : 'Escribe tu nombre para poder dirigirnos a ti.', v => done(v, esc(v)))},
+  {id:'idea', ask:a=>[`Encantados, ${esc(a.name)}. Cuéntanos la idea con tus palabras: qué quieres, si tiene algún significado, lo que se te ocurra.`],
+   ui:done => textInput('Ej.: una golondrina con una carta en el pico', v => v.length>=8 ? null : 'Cuéntanos un poco más, aunque sea una frase.', v => done(v, esc(v)), true)},
+  {id:'refs', ask:()=>['¿Tienes imágenes de referencia? Fotos, tatuajes que te gusten, un boceto. Ayudan mucho a calcular el tiempo.'], ui:done => refsInput(done)},
+  {id:'style', ask:()=>['¿Qué estilo buscas?'],
+   ui:done => tiles(Object.entries(STYLES).map(([k,s]) => ({k, label:s.label, icon:STYLE_ICON[k]})), k => done(k, STYLES[k].label))},
+  {id:'zone', ask:()=>['¿Dónde te lo quieres hacer? Toca la zona en la figura.'], ui:done => zoneInput(done)},
+  {id:'size', ask:()=>['¿Qué tamaño, más o menos? Mide el lado más largo. Míralo en la figura: está a escala.'], ui:done => sizeInput(done)},
+  {id:'shading', ask:()=>['¿Cuánto relleno lleva?'],
+   ui:done => tiles(Object.entries(SHADING).map(([k,s]) => ({k, label:s.label, sub:s.hint, icon:SHADE_ICON[k]})), k => done(k, SHADING[k].label))},
+  {id:'kind', ask:()=>['¿Es un tatuaje nuevo o es sobre uno que ya tienes?'],
+   ui:done => tiles(Object.entries(KIND).map(([k,s]) => ({k, label:s.label})), k => done(k, KIND[k].label), true)},
+  {id:'artist', ask:()=>['¿Prefieres a alguien del estudio?'],
+   ui:done => tiles([{k:'any',label:'Me da igual',sub:'Te asignamos al que mejor encaje'}, ...ARTISTS.map(a => ({k:a.id,label:a.name,sub:a.tagline}))],
+     k => done(k, k==='any' ? 'Me da igual' : artistById(k).name), true)},
+  {id:'avail', ask:()=>['¿Qué días y franjas te vienen bien? Marca todas las que puedas y te damos cita antes.'], ui:done => availInput(done)},
+  {id:'contact', ask:a=>[`Último paso, ${esc(a.name)}. ¿Un teléfono para confirmarte la cita por WhatsApp?`], ui:done => contactInput(done)},
+];
+
+function textInput(ph, validate, ok, multi){
+  const w = document.createElement('div');
+  w.innerHTML = `<form class="row">${multi ? `<textarea class="field" rows="3" placeholder="${ph}" aria-label="${ph}"></textarea>` : `<input class="field" placeholder="${ph}" aria-label="${ph}" autocomplete="off">`}<button class="btn" type="submit">Enviar</button></form><p class="error" hidden></p>`;
+  const f = w.querySelector('form'), inp = f.querySelector('.field'), err = w.querySelector('.error');
+  if (multi) inp.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); f.requestSubmit(); } });
+  f.onsubmit = e => { e.preventDefault(); const v = inp.value.trim(), m = validate(v); if (m){ err.textContent = m; err.hidden = false; inp.focus(); return; } ok(v); };
+  setTimeout(() => inp.focus(), 30);
+  return w;
+}
+function tiles(opts, pick, wide){
+  const w = document.createElement('div'); w.className = 'tiles' + (wide ? ' wide' : '');
+  opts.forEach(o => { const b = document.createElement('button'); b.className = 'tile';
+    b.innerHTML = `${o.icon ? icon(o.icon) : ''}${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}`;
+    b.onclick = () => { b.setAttribute('aria-pressed','true'); setTimeout(() => pick(o.k), reduced ? 0 : 120); };
+    w.appendChild(b); });
+  setTimeout(() => w.querySelector('button')?.focus({preventScroll:true}), 30);
+  return w;
+}
+function refsInput(done){
+  const imgs = [], w = document.createElement('div');
+  w.innerHTML = `<label class="drop" tabindex="0"><input type="file" accept="image/*" multiple class="sr"> Añadir imágenes <span style="font-weight:400;color:var(--ink-2)">(hasta 4)</span></label><div class="thumbs"></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn alt skip">No tengo referencias</button><button class="btn go" disabled>Continuar</button></div>`;
+  const input = w.querySelector('input'), th = w.querySelector('.thumbs'), go = w.querySelector('.go');
+  w.querySelector('.drop').addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); } });
+  input.onchange = async () => { for (const f of [...input.files].slice(0,4-imgs.length)) { try { imgs.push(await resizeImage(f)); } catch {} }
+    th.innerHTML = imgs.map(s => `<img src="${s}" alt="Referencia">`).join(''); go.disabled = !imgs.length; input.value = ''; };
+  w.querySelector('.skip').onclick = () => done([], 'Sin referencias por ahora');
+  go.onclick = () => done(imgs, `<div class="thumbs" style="margin:0">${imgs.map(s=>`<img src="${s}" alt="Referencia">`).join('')}</div>`);
+  return w;
+}
+let refreshMobileFig = () => {};
+function zoneInput(done){
+  const w = document.createElement('div'); w.className = 'zone-pick';
+  picking = id => { A._zone = id; view = ALLZ[id].view; refreshAll(); paint(); };
+  const paint = () => {
+    const sel = A._zone && ALLZ[A._zone].view===view ? A._zone : null;
+    const zs = zoneList(view), parts = [...new Map(zs.map(z => [z.base, ZBASE[z.base].n])).entries()];
+    const part = sel ? ALLZ[sel].base : (A._part && parts.some(([b]) => b===A._part) ? A._part : null);
+    const pairPart = part && zs.some(z => z.id===`${view}-${part}-L`);
+    w.innerHTML = `<div class="only-mobile mfig" style="text-align:center"></div>
+      <div class="zname">${A._zone ? esc(ALLZ[A._zone].label) : 'Toca una zona'}</div>
+      <div class="zgroup"><span>${view==='front'?'Por delante':'Por detrás'}: toca el cuerpo o elige aquí</span><div class="zchips" role="group" aria-label="Parte del cuerpo">${parts.map(([b,n]) => `<button class="fbtn" data-b="${b}" aria-pressed="${b===part}">${n}</button>`).join('')}</div></div>
+      ${pairPart ? `<div class="zgroup"><span>¿Qué lado?</span><div class="zchips side" role="group" aria-label="Lado">${['L','R'].map(s => `<button class="fbtn" data-z="${view}-${part}-${s}" aria-pressed="${sel===`${view}-${part}-${s}`}">${sideWord(part,s,view)}</button>`).join('')}</div></div>` : ''}
+      <div class="row"><button class="btn alt flip">${view==='front' ? 'Ver de espaldas' : 'Ver de frente'}</button><button class="btn ok" ${A._zone?'':'disabled'}>Es aquí</button></div>`;
+    refreshMobileFig = () => { const m = w.querySelector('.mfig'); if (!m) return; m.innerHTML = figureSVG(view, A._zone, {pick:true}); m.querySelector('svg').style.height = '300px'; bindPick(m); };
+    refreshMobileFig();
+    w.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const base = b.dataset.b; A._part = base;
+      if (ALLZ[`${view}-${base}`]) picking(`${view}-${base}`); else { if (A._zone && ALLZ[A._zone].base!==base) { A._zone = null; refreshAll(); } paint(); } });
+    w.querySelectorAll('[data-z]').forEach(b => b.onclick = () => picking(b.dataset.z));
+    w.querySelector('.flip').onclick = () => { view = view==='front' ? 'back' : 'front'; renderStage(); paint(); };
+    w.querySelector('.ok').onclick = () => { const id = A._zone; delete A._zone; delete A._part; picking = null; refreshMobileFig = () => {}; done(id, esc(ALLZ[id].label)); };
+  };
+  paint(); renderStage();
+  return w;
+}
+function sizeInput(done){
+  let v = A.size || 10; const w = document.createElement('div');
+  w.innerHTML = `<div class="only-mobile mfig sfig" style="text-align:center"></div><div class="size-num"><output>${v}</output><span>cm</span></div><p class="hint cmp" style="margin:0 0 10px">${sizeCompare(v)}</p>
+    <input type="range" min="2" max="45" value="${v}" aria-label="Tamaño en centímetros">
+    <div class="row" style="margin-top:12px"><button class="btn">Este tamaño</button></div>`;
+  const r = w.querySelector('input'), o = w.querySelector('output'), c = w.querySelector('.cmp');
+  const sf = w.querySelector('.sfig');
+  const mini = () => { const z = ALLZ[A.zone]; sf.innerHTML = figureSVG(z?.view||'front', A.zone, {size:v, style:A.style, shading:A.shading}); sf.querySelector('svg').style.height = '220px'; };
+  r.oninput = () => { v = +r.value; o.textContent = v; c.textContent = sizeCompare(v); A._size = v; refreshAll(); mini(); };
+  A._size = v; refreshAll(); mini();
+  w.querySelector('.btn').onclick = () => { delete A._size; done(v, `${v} cm`); };
+  setTimeout(() => r.focus({preventScroll:true}), 30);
+  return w;
+}
+function availInput(done){
+  const av = structuredClone(A.avail || {}), w = document.createElement('div');
+  const paint = () => { const any = Object.values(av).some(x => x.length);
+    w.innerHTML = `<div class="avail"><span></span>${DAYS.map((d,i)=>`<span class="h">${d}<br>${WEEK[i].getDate()}</span>`).join('')}
+      ${['m','t'].map(b => `<span class="l">${b==='m'?'Mañana':'Tarde'}</span>${DAYS.map((_,i)=>`<button class="slot" data-d="${i}" data-b="${b}" aria-pressed="${(av[i]||[]).includes(b)}" aria-label="${DAYS_L[i]} ${b==='m'?'mañana':'tarde'}"></button>`).join('')}`).join('')}</div>
+      <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn alt all">Cualquier día me vale</button><button class="btn go" ${any?'':'disabled'}>Listo</button></div>
+      <p class="hint">Semana del ${WEEK[0].getDate()} al ${WEEK[5].getDate()}. Mañanas de 10 a 14 h, tardes de 16 a 20 h.</p>`;
+    w.querySelectorAll('.slot').forEach(s => s.onclick = () => { const d=+s.dataset.d, b=s.dataset.b; av[d]=av[d]||[];
+      av[d] = av[d].includes(b) ? av[d].filter(x=>x!==b) : [...av[d],b]; paint(); w.querySelector(`[data-d="${d}"][data-b="${b}"]`).focus(); });
+    w.querySelector('.all').onclick = () => { DAYS.forEach((_,i) => av[i] = ['m','t']); paint(); };
+    w.querySelector('.go').onclick = () => done(av, availText(av)); };
+  paint(); return w;
+}
+function contactInput(done){
+  const w = document.createElement('div');
+  w.innerHTML = `<form><div class="row"><input class="field" type="tel" placeholder="Teléfono" aria-label="Teléfono" autocomplete="tel"><input class="field" placeholder="@instagram (opcional)" aria-label="Instagram, opcional"><button class="btn blue" type="submit">Enviar solicitud</button></div><p class="error" hidden></p></form>`;
+  const [tel, ig] = w.querySelectorAll('input'), err = w.querySelector('.error');
+  w.querySelector('form').onsubmit = e => { e.preventDefault();
+    if (tel.value.replace(/\D/g,'').length < 9){ err.textContent = 'Pon un teléfono de al menos 9 cifras.'; err.hidden = false; tel.focus(); return; }
+    done({phone:tel.value.trim(), ig:ig.value.trim()}, esc(tel.value.trim()) + (ig.value.trim() ? `<br>${esc(ig.value.trim())}` : '')); };
+  setTimeout(() => tel.focus(), 30);
+  return w;
+}
+
+const thread = $('#thread'), tin = $('#threadIn'), comp = $('#composer');
+const down = () => requestAnimationFrame(() => thread.scrollTop = thread.scrollHeight);
+async function say(block, html){
+  const t = document.createElement('div'); t.className = 'msg bot typing'; t.innerHTML = '<i></i><i></i><i></i>'; t.setAttribute('aria-label','Escribiendo');
+  block.appendChild(t); down(); await wait(480);
+  t.className = 'msg bot'; t.innerHTML = `<span>${html}</span>`; t.removeAttribute('aria-label'); down();
+}
+async function run(){
+  comp.innerHTML = '';
+  if (stepIdx >= STEPS.length) return finish();
+  const st = STEPS[stepIdx], block = document.createElement('div'); block.className = 'step'; tin.appendChild(block); blocks[stepIdx] = block;
+  for (const m of st.ask(A)) await say(block, m);
+  if (stepIdx > 0){ const b = document.createElement('button'); b.className = 'back'; b.textContent = 'Corregir la respuesta anterior'; b.onclick = goBack; comp.appendChild(b); }
+  comp.appendChild(st.ui((val, shown) => answer(st.id, val, shown)));
+  down();
+}
+function answer(id, val, shown){
+  if (id==='contact'){ A.phone = val.phone; A.ig = val.ig; } else A[id] = val;
+  const u = document.createElement('div'); u.className = 'msg user'; u.innerHTML = shown; blocks[stepIdx].appendChild(u);
+  refreshAll(id); stepIdx++; run();
+}
+function goBack(){
+  picking = null; delete A._zone; delete A._size;
+  blocks[stepIdx]?.remove(); stepIdx--; blocks[stepIdx]?.remove();
+  const id = STEPS[stepIdx].id; if (id==='contact'){ delete A.phone; delete A.ig; } else delete A[id];
+  refreshAll(); run();
+}
+async function finish(){
+  const req = {id:'r'+Date.now(), createdAt:Date.now(), status:'nueva', ...A};
+  REQUESTS.unshift(req); save();
+  const aid = bestArtist(req), e = estimate(req, aid), slot = pendingPlan()[req.id]?.slot;
+  const block = document.createElement('div'); block.className = 'step'; tin.appendChild(block);
+  await say(block, `Gracias, ${esc(A.name)}. Ya está todo, no hace falta que nos mandes nada más.`);
+  const card = document.createElement('div'); card.className = 'result';
+  card.innerHTML = `<h3><i><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5 5.5 10.5 11.5 3.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>Solicitud enviada</h3>
+    <div class="cols"><div><span>Tiempo aproximado</span><b>${range(e)}</b>${e.sessions>1?`en ${e.sessions} sesiones`:'en una sesión'}</div>
+    <div><span>Precio orientativo</span><b>${e.priceLow}–${e.priceHigh} €</b>con ${esc(e.artist.name)}</div></div>
+    <p style="margin:0">${slot ? `Te hemos guardado provisionalmente el <b>${slotText(slot).toLowerCase()}</b>.` : 'Esa semana no hay huecos que encajen; te proponemos fecha por WhatsApp.'} ${esc(e.artist.name)} revisa tu idea y te confirma por WhatsApp en menos de 48 h.</p>
+    <p class="hint">Tiempo y precio son una estimación: el tatuador los ajusta al ver el diseño.</p>
+    <div class="acts"><button class="btn blue" id="seeStudio">Ver cómo le llega al estudio</button><button class="btn alt" id="again">Empezar otra solicitud</button></div>`;
+  block.appendChild(card); down();
+  card.querySelector('#seeStudio').onclick = () => { selected = req.id; detailOpen = true; showView('studio'); };
+  card.querySelector('#again').onclick = () => { A = {}; stepIdx = 0; blocks.length = 0; view = 'front'; tin.querySelectorAll('.step').forEach(b => b.remove()); refreshAll(); run(); };
+}
+
+/* ================= ESTUDIO ================= */
+let selected = null, filter = 'all', chosen = {}, detailOpen = false;
+function renderStudio(){
+  const n = REQUESTS.filter(r => r.status==='nueva').length;
+  $('#newCount').textContent = n; $('#newCount').hidden = !n;
+  const list = REQUESTS.filter(r => filter==='all' || r.status===filter);
+  if (!list.find(r => r.id===selected)) selected = list[0]?.id;
+  $('#list').innerHTML = list.length ? list.map(r => { const e = estimate(r, chosen[r.id] || bestArtist(r));
+    return `<button class="item" data-id="${r.id}" aria-current="${r.id===selected}"><b>${esc(r.name)}</b><span class="t">${range(e)}</span>
+      <span class="snip">${esc(r.idea)}</span>
+      <span class="meta"><span class="tag ${r.status==='nueva'?'new':'ok'}">${r.status==='nueva'?'Nueva':'Agendada'}</span><span class="tag">${STYLES[r.style].label}</span><span class="tag">${r.size} cm</span><span class="tag">${rel(r.createdAt)}</span></span></button>`; }).join('')
+    : `<p class="none">No hay solicitudes en esta lista.</p>`;
+  $('#list').querySelectorAll('.item').forEach(b => b.onclick = () => { selected = b.dataset.id; detailOpen = true; renderStudio(); if (matchMedia('(max-width:980px)').matches) $('#inbox').scrollIntoView(); });
+  $('#inbox').classList.toggle('detail-open', detailOpen);
+  renderDetail(); renderWeek(); renderRules();
+}
+function renderDetail(){
+  const r = REQUESTS.find(x => x.id===selected), d = $('#detail');
+  if (!r){ d.innerHTML = `<p class="none">Cuando un cliente rellene el chat, su solicitud aparecerá aquí con el tiempo ya calculado.</p>`; return; }
+  const best = bestArtist(r), booked = BOOKINGS.filter(b => b.req===r.id);
+  const pick = chosen[r.id] || booked[0]?.artist || best;
+  const ests = ARTISTS.map(a => ({a, e:estimate(r,a.id)})), max = Math.max(...ests.map(x => x.e.high));
+  const plan = r.status==='nueva' ? pendingPlan()[r.id] : null;
+  const slot = plan ? plan.slot : suggestSlot(r, pick), z = ALLZ[r.zone];
+  d.innerHTML = `
+    <button class="btn alt back-list" id="backList">Volver a la bandeja</button>
+    <div class="d-head"><div><h2>${esc(r.name)}</h2><div class="when">Recibida ${rel(r.createdAt)}. Tel. ${esc(r.phone)}${r.ig?`, ${esc(r.ig)}`:''}</div></div>
+      <span class="tag ${r.status==='nueva'?'new':'ok'}" style="font-size:13px;padding:3px 12px">${r.status==='nueva'?'Nueva':'Agendada'}</span></div>
+    <div class="d-grid">
+      <div class="d-fig">${figureSVG(z?.view||'front', r.zone, {size:r.size, style:r.style, shading:r.shading})}</div>
+      <div>
+        <p class="idea">${esc(r.idea)}</p>
+        <div class="summary"><p><small>Resumen para el calendario</small><span id="sumText">${esc(calSummary(r, pick))}</span></p><button class="btn alt" id="copySum">Copiar</button></div>
+        <div class="facts">
+          <div><span>Estilo</span><b>${STYLES[r.style].label}</b></div><div><span>Zona</span><b>${esc(z?.label)}</b></div>
+          <div><span>Tamaño</span><b>${r.size} cm</b></div><div><span>Relleno</span><b>${SHADING[r.shading].label}</b></div>
+          <div><span>Tipo</span><b>${KIND[r.kind||'nuevo'].label}</b></div><div><span>Pide tatuador</span><b>${r.artist==='any'?'Le da igual':esc(artistById(r.artist)?.name)}</b></div>
+          <div style="grid-column:1/-1"><span>Puede venir</span><b>${esc(availText(r.avail)) || 'Sin indicar'}</b></div>
+        </div>
+      </div>
+    </div>
+    <h3 class="sec">Referencias</h3>
+    <div class="refs">${r.refs?.length ? r.refs.map(s=>`<img src="${s}" alt="Referencia de ${esc(r.name)}">`).join('') : '<span class="none">No ha enviado imágenes.</span>'}</div>
+    <h3 class="sec">Tiempo según quién lo tatúe</h3>
+    <div class="arts" role="radiogroup" aria-label="Elegir tatuador">
+      ${ests.map(({a,e}) => `<label class="arow"><input type="radio" name="art" value="${a.id}" ${a.id===pick?'checked':''}>
+        <span class="n"><b>${a.name}</b>${a.id===best?`<span class="reco">${r.artist===a.id?'Lo ha pedido':a.styles.includes(r.style)?'Recomendado: es su estilo':'Recomendado: el más rápido'}</span>`:`<small>${a.tagline}</small>`}</span>
+        <span class="meter"><i style="width:${Math.round(e.high/max*100)}%"></i></span>
+        <span class="h">${range(e)}<small>${e.sessions>1?`${e.sessions} sesiones`:'1 sesión'}</small></span>
+        <span class="p">${e.priceLow}–${e.priceHigh} €</span></label>`).join('')}
+    </div>
+    <div class="slotbox">
+      ${booked.length ? `<div><span>Agendada</span><b>${booked.map(b=>`${dayLabel(b.day)}, ${b.block==='m'?'mañana':'tarde'}`).join(' y ')} con ${esc(artistById(booked[0].artist).name)}</b></div><button class="btn alt" id="unbook">Quitar del calendario</button>`
+      : slot ? `<div><span>Ya está en la agenda, por confirmar${slot.sessions>1?` · primera de ${slot.sessions} sesiones`:''}</span><b>${slotText(slot)} con ${esc(artistById(pick).name)}</b></div><div class="row" style="gap:8px"><button class="btn alt" id="seeCal">Ver en la agenda</button><button class="btn" id="book">Confirmar cita</button></div>`
+      : `<div><span>Sin hueco esta semana</span><b>${esc(artistById(pick).name)} no tiene libre cuando puede</b></div><button class="btn alt" id="askDates">Copiar mensaje para pedir otras fechas</button>`}
+    </div>`;
+  d.querySelectorAll('input[name=art]').forEach(i => i.onchange = () => { chosen[r.id] = i.value; renderStudio(); });
+  d.querySelector('#backList').onclick = () => { detailOpen = false; renderStudio(); $('#inbox').scrollIntoView(); };
+  d.querySelector('#copySum').onclick = () => copy($('#sumText').textContent, 'Resumen copiado');
+  d.querySelector('#book')?.addEventListener('click', () => {
+    slotBookings(r, pick, slot).forEach(b => BOOKINGS.push({...b, fresh:true}));
+    r.status = 'agendada'; save(); renderStudio(); toast(`Confirmada: ${slotText(slot)} con ${artistById(pick).name}`); });
+  d.querySelector('#seeCal')?.addEventListener('click', () => { calView = 'dia'; calDay = slot.day; document.querySelector('[data-tab=week]').click(); renderWeek(); $('#week').scrollIntoView({block:'start'}); });
+  d.querySelector('#unbook')?.addEventListener('click', () => { BOOKINGS = BOOKINGS.filter(b => b.req!==r.id); r.status = 'nueva'; save(); renderStudio(); toast('Quitada del calendario'); });
+  d.querySelector('#askDates')?.addEventListener('click', () => copy(`Hola ${r.name.split(' ')[0]}, te escribimos de Tinta Norte Studio. Esta semana no nos cuadran tus horarios con ${artistById(pick).name}. ¿Te viene bien la siguiente? Dinos días y franjas.`, 'Mensaje copiado'));
+}
+const ACOL = {marta:'#528278', iker:'#8B789B', noa:'#5D85A0'};
+const acol = id => ACOL[id] || '#5D85A0';
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const hm = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const bStart = k => k.start ?? (k.block==='m' ? 600 : 960), bDur = k => k.dur ?? 240;
+let calView = matchMedia('(max-width:700px)').matches ? 'dia' : 'semana', calDay = 0, calArtist = 'all';
+function openRequest(id){
+  selected = id; detailOpen = true;
+  document.querySelector('[data-tab=inbox]').click(); renderStudio(); $('#inbox').scrollIntoView({block:'start'});
+}
+function evHTML(k, style, tight){
+  const a = artistById(k.artist), s = bStart(k), e = s + bDur(k);
+  return `<button class="ev${k.fresh?' is-new':''}${k.pending?' is-pending':''}${k.recent?' just-in':''}${tight?' tight':''}" style="--c:${acol(k.artist)};${style}" data-req="${k.req||''}"
+    aria-label="${esc(k.client||k.label||'')}, ${hm(s)} a ${hm(e)}, ${esc(a?.name||'')}${k.fresh?', confirmada desde una solicitud':''}${k.pending?', por confirmar':''}">
+    <span><b><time>${hm(s)}</time>${esc(k.client||k.label||'Cita')}</b><small>${k.pending?'Por confirmar · ':''}${esc(k.what||'')}${k.what?' · ':''}${esc(a?.name||'')}</small><small>${hm(s)}–${hm(e)}</small></span></button>`;
+}
+const pos = k => `top:calc(${(bStart(k)-600)/60} * var(--h));height:calc(${bDur(k)/60} * var(--h));`;
+function renderWeek(){
+  const W = $('#week'), arts = ARTISTS.filter(a => calArtist==='all' || a.id===calArtist);
+  const plan = pendingPlan(), pend = Object.values(plan).flatMap(p => p.bs);
+  const noFit = REQUESTS.filter(r => plan[r.id] && !plan[r.id].slot);
+  const vis = BOOKINGS.concat(pend).filter(k => arts.some(a => a.id===k.artist));
+  const nPend = new Set(vis.filter(k => k.pending && (calView==='semana' || k.day===calDay)).map(k => k.req)).size;
+  const mes = MESES[WEEK[5].getMonth()];
+  const title = calView==='semana' ? `${WEEK[0].getDate()} – ${WEEK[5].getDate()} ${mes}` : `${DAYS_L[calDay]} ${WEEK[calDay].getDate()} de ${MESES[WEEK[calDay].getMonth()]}`;
+  const n = calView==='semana' ? vis.length : vis.filter(k => k.day===calDay).length;
+  const hours = `<div class="cal-hours" aria-hidden="true">${Array.from({length:10},(_,i)=>`<span style="top:calc(${i} * var(--h))">${hm(600+i*60)}</span>`).join('')}</div>`;
+  const closed = `<div class="cal-closed" aria-hidden="true">Comida</div>`;
+  let head, cols, ncols;
+  if (calView==='semana'){
+    ncols = 6;
+    head = DAYS.map((d,i) => { const c = vis.filter(k => k.day===i).length;
+      return `<button class="cal-hd" data-day="${i}" aria-label="Ver el día ${DAYS_L[i]} ${WEEK[i].getDate()}"><b>${d} <span class="daynum">${WEEK[i].getDate()}</span></b><small>${c ? `${c} cita${c>1?'s':''}` : 'Libre'}</small></button>`; }).join('');
+    cols = DAYS.map((_,d) => { const ks = vis.filter(k => k.day===d), here = arts.filter(a => ks.some(k => k.artist===a.id));
+      return `<div class="cal-col">${closed}${ks.map(k => {
+        const lane = here.findIndex(a => a.id===k.artist), w = 100/here.length;
+        return evHTML(k, pos(k)+`left:${lane*w}%;width:${w}%;`, here.length>1); }).join('')}</div>`; }).join('');
+  } else {
+    ncols = arts.length;
+    head = arts.map(a => { const c = vis.filter(k => k.day===calDay && k.artist===a.id).length;
+      return `<div class="cal-hd"><b><i class="dot" style="--c:${acol(a.id)}"></i>${a.name}</b><small>${c ? `${c} cita${c>1?'s':''}` : 'Libre todo el día'}</small></div>`; }).join('');
+    cols = arts.map(a => { const ks = vis.filter(k => k.day===calDay && k.artist===a.id);
+      const free = [['m',600],['t',960]].filter(([b]) => !ks.some(k => k.block===b))
+        .map(([b,s]) => `<div class="cal-free" style="top:calc(${(s-600)/60} * var(--h) + 4px);height:calc(4 * var(--h) - 8px)">Libre ${hm(s)}–${hm(s+240)}</div>`).join('');
+      return `<div class="cal-col">${closed}${free}${ks.map(k => evHTML(k, pos(k)+'left:0;width:100%;')).join('')}</div>`; }).join('');
+  }
+  W.innerHTML = `
+    <div class="cal-bar">
+      <div class="cal-nav">
+        ${calView==='dia' ? `<button class="ib" id="calPrev" aria-label="Día anterior" ${calDay===0?'disabled':''}>‹</button><button class="ib" id="calNext" aria-label="Día siguiente" ${calDay===5?'disabled':''}>›</button>` : ''}
+        <h2 class="cal-title">${title}</h2><span class="cal-count">${n} cita${n===1?'':'s'}</span>${nPend ? `<span class="cal-count pend">${nPend} por confirmar</span>` : ''}
+      </div>
+      <div class="seg" role="group" aria-label="Vista"><button data-v="dia" aria-pressed="${calView==='dia'}">Día</button><button data-v="semana" aria-pressed="${calView==='semana'}">Semana</button></div>
+    </div>
+    ${calView==='dia' ? `<div class="cal-days" role="group" aria-label="Elegir día">${DAYS.map((d,i) => `<button data-day="${i}" aria-pressed="${i===calDay}" aria-label="${DAYS_L[i]} ${WEEK[i].getDate()}">${d}<b>${WEEK[i].getDate()}</b>${vis.some(k=>k.day===i&&(k.fresh||k.pending))?'<i></i>':''}</button>`).join('')}</div>` : ''}
+    ${noFit.length ? `<div class="cal-note">Sin hueco que encaje esta semana: ${noFit.map(r => `<button data-req="${r.id}">${esc(r.name)}</button>`).join(', ')}. Revisa su solicitud para proponerle otra fecha.</div>` : ''}
+    <div class="cal-filters" role="group" aria-label="Tatuador">
+      <button class="fbtn" data-a="all" aria-pressed="${calArtist==='all'}">Todo el estudio</button>
+      ${ARTISTS.map(a => `<button class="fbtn" data-a="${a.id}" aria-pressed="${calArtist===a.id}"><i class="dot" style="--c:${acol(a.id)}"></i>${a.name}</button>`).join('')}
+    </div>
+    <div class="cal-scroll"><div class="cal-grid" style="--cols:${ncols};--minw:${calView==='semana'?'720px':'0'}">
+      <div class="cal-hd" aria-hidden="true"></div>${head}${hours}${cols}
+    </div></div>
+    <div class="cal-legend">
+      ${ARTISTS.map(a => `<span><i class="sw" style="background:${acol(a.id)}"></i>${a.name}</span>`).join('')}
+      <span><i class="sw pend"></i>Por confirmar: llegó una solicitud</span>
+      <span><i class="sw" style="background:var(--x)"></i>Confirmada desde una solicitud</span>
+      <span><i class="sw closed"></i>Cerrado</span>
+      <span>Toca un día para verlo por tatuador.</span>
+    </div>`;
+  W.querySelectorAll('.seg button').forEach(b => b.onclick = () => { calView = b.dataset.v; renderWeek(); });
+  W.querySelectorAll('.cal-filters .fbtn').forEach(b => b.onclick = () => { calArtist = b.dataset.a; renderWeek(); });
+  W.querySelectorAll('.cal-days button').forEach(b => b.onclick = () => { calDay = +b.dataset.day; renderWeek(); });
+  W.querySelectorAll('button.cal-hd').forEach(b => b.onclick = () => { calDay = +b.dataset.day; calView = 'dia'; renderWeek(); });
+  $('#calPrev')?.addEventListener('click', () => { calDay = Math.max(0, calDay-1); renderWeek(); });
+  $('#calNext')?.addEventListener('click', () => { calDay = Math.min(5, calDay+1); renderWeek(); });
+  W.querySelectorAll('.cal-note [data-req]').forEach(b => b.onclick = () => openRequest(b.dataset.req));
+  W.querySelectorAll('.ev').forEach(b => b.onclick = () => {
+    if (b.dataset.req && REQUESTS.some(r => r.id===b.dataset.req)) return openRequest(b.dataset.req);
+    toast(b.getAttribute('aria-label').replace(/\s+/g,' '));
+  });
+}
+let ruleArtist = null;
+const REF_AREA = 75; // 10 × 10 cm (área efectiva)
+const refMins = (a,k) => Math.round((30 + REF_AREA*SHADING[k].k*a.mult[k])/15)*15;
+const studioAvg = k => ARTISTS.reduce((s,a) => s + refMins(a,k), 0) / ARTISTS.length;
+const fmtMin = m => { const h = Math.floor(m/60), mm = m%60; return h ? (mm ? `${h} h ${mm}` : `${h} h`) : `${mm} min`; };
+const pct = f => { const p = Math.round((f-1)*100); return p===0 ? 'Igual' : `${p>0?'+':'−'}${Math.abs(p)} %`; };
+const clampF = v => Math.round(Math.min(3, Math.max(.3, v))*100)/100;
+const pstep = (key, label, f, hint, extra='') => `<div class="prow"><span><b>${label}${extra}</b>${hint?`<small>${hint}</small>`:''}</span>
+  <span class="stepper sm" role="group" aria-label="${esc(label)}"><button data-act="${key}" data-d="-5" aria-label="${esc(label)}: menos tiempo">−</button><output class="${f>1.001?'up':f<.999?'down':''}">${pct(f)}</output><button data-act="${key}" data-d="5" aria-label="${esc(label)}: más tiempo">+</button></span></div>`;
+const vstep = (key, label, txt, hint, d) => `<div class="prow"><span><b>${label}</b>${hint?`<small>${hint}</small>`:''}</span>
+  <span class="stepper sm" role="group" aria-label="${esc(label)}"><button data-act="${key}" data-d="-${d}" aria-label="${esc(label)}: bajar">−</button><output>${txt}</output><button data-act="${key}" data-d="${d}" aria-label="${esc(label)}: subir">+</button></span></div>`;
+let sim = null, cfgOpen = new Set(['styles']);
+function doAct(key, d){
+  const [t,a,b] = key.split(':');
+  if (t==='sty'){ const x = artistById(a); x.sty = x.sty || {}; x.sty[b] = clampF((x.sty[b] ?? 1) + d/100); }
+  else if (t==='gs'){ CONF.styles = {...CONF.styles, [a]:clampF(STYLES[a].f + d/100)}; }
+  else if (t==='gz'){ CONF.zones = {...CONF.zones, [a]:clampF(ZBASE[a].f + d/100)}; }
+  else if (t==='gk'){ CONF.kinds = {...CONF.kinds, [a]:clampF(KIND[a].f + d/100)}; }
+  else if (t==='c'){
+    const lim = {minPrice:[0,500], sessionMax:[120,480], margin:[0,40]}[a];
+    CONF[a] = Math.min(lim[1], Math.max(lim[0], CONF[a] + d));
+  }
+  applyConf(); save(); renderStudio();
+  document.querySelector(`[data-act="${key}"][data-d="${d}"]`)?.focus();
+}
+function renderRules(){
+  if (!artistById(ruleArtist)) ruleArtist = ARTISTS[0].id;
+  $('#who').innerHTML = ARTISTS.map(a => `<button role="tab" aria-selected="${a.id===ruleArtist}" data-a="${a.id}"><b>${a.name}</b><small>${a.tagline}</small></button>`).join('');
+  $('#who').querySelectorAll('button').forEach(b => b.onclick = () => { ruleArtist = b.dataset.a; renderRules(); });
+  const a = artistById(ruleArtist);
+  $('#artistTimes').innerHTML = `
+    <div class="at-head"><h3>${esc(a.name)} tarda…</h3><span class="hint" style="margin:0">en la pieza de 10 × 10 cm</span></div>
+    ${Object.entries(SHADING).map(([k,s]) => { const m = refMins(a,k), avg = studioAvg(k), diff = (m-avg)/avg;
+      const tag = diff > .08 ? '<span class="tag slow">Más lento que el resto</span>' : diff < -.08 ? '<span class="tag ok">Más rápido que el resto</span>' : '<span class="tag">En la media</span>';
+      return `<div class="trow">
+        <span class="ticon">${icon(SHADE_ICON[k])}</span>
+        <span class="tname"><b>${s.label}</b>${tag}</span>
+        <span class="stepper" role="group" aria-label="${esc(a.name)}, ${s.label}">
+          <button data-k="${k}" data-d="-15" aria-label="Quitar 15 minutos">−</button>
+          <output>${fmtMin(m)}</output>
+          <button data-k="${k}" data-d="15" aria-label="Añadir 15 minutos">+</button>
+        </span></div>`; }).join('')}
+    <div class="trow rate"><span class="ticon"><svg viewBox="0 0 90 44" aria-hidden="true"><text x="45" y="32" text-anchor="middle" font-family="Unbounded, sans-serif" font-weight="600" font-size="26" fill="#0E0F12">€</text></svg></span>
+      <span class="tname"><b>Precio por hora</b><span class="hint" style="margin:0">Para el precio orientativo</span></span>
+      <span class="stepper" role="group" aria-label="${esc(a.name)}, precio por hora">
+        <button data-rate="-5" aria-label="Bajar 5 euros">−</button><output>${a.rate} €</output><button data-rate="5" aria-label="Subir 5 euros">+</button>
+      </span></div>
+    <div class="sub-h"><h4>Con cada estilo</h4><small>Respecto a su ritmo normal</small></div>
+    <p class="hint" style="margin:0 0 6px">Si ${esc(a.name)} va más lento con un estilo, súbelo. Si lo borda y va rápido, bájalo.</p>
+    ${Object.entries(STYLES).filter(([k]) => k!=='nose').map(([k,s]) => pstep(`sty:${a.id}:${k}`, s.label, a.sty?.[k] ?? 1, '', a.styles.includes(k) ? '<span class="tag ok">Su estilo</span>' : '')).join('')}`;
+  $('#artistTimes').querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k, m = Math.max(30 + 15, refMins(a,k) + +b.dataset.d);
+    a.mult[k] = Math.max(.3, (m - 30) / (REF_AREA*SHADING[k].k)); save(); renderStudio();
+    $(`#artistTimes [data-k="${k}"][data-d="${b.dataset.d}"]`)?.focus();
+  });
+  $('#artistTimes').querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
+    a.rate = Math.max(30, a.rate + +b.dataset.rate); save(); renderStudio(); $(`#artistTimes [data-rate="${b.dataset.rate}"]`)?.focus();
+  });
+
+  /* Ajustes de todo el estudio */
+  const C = $('#studioConf');
+  C.querySelectorAll('details').forEach(d => d.open ? cfgOpen.add(d.dataset.k) : cfgOpen.delete(d.dataset.k));
+  const sec = (k, title, sub, body) => `<details data-k="${k}" ${cfgOpen.has(k)?'open':''}><summary><span>${title}<br><small>${sub}</small></span></summary><div>${body}</div></details>`;
+  C.innerHTML = `<h2 class="sec">Para todo el estudio</h2>
+    <p class="lead" style="margin-bottom:6px">Cuánto tiempo más o menos lleva cada cosa. Se aplica a todos los tatuadores.</p>
+    ${sec('styles','Estilos','Respecto a un tradicional', Object.entries(STYLES).map(([k,s]) => pstep(`gs:${k}`, s.label, s.f)).join(''))}
+    ${sec('zones','Zonas del cuerpo','Respecto al antebrazo: las zonas difíciles llevan más', Object.entries(ZBASE).map(([k,z]) => pstep(`gz:${k}`, z.n, z.f)).join(''))}
+    ${sec('kinds','Tipo de trabajo','Respecto a un tatuaje nuevo', Object.entries(KIND).map(([k,x]) => pstep(`gk:${k}`, x.label, x.f)).join(''))}
+    ${sec('money','Precio y sesiones','Mínimos, sesiones y margen', 
+      vstep('c:minPrice','Precio mínimo', `${CONF.minPrice} €`, 'Ningún presupuesto baja de aquí', 10) +
+      vstep('c:sessionMax','Sesión máxima', fmtMin(CONF.sessionMax), 'Si dura más, se parte en varias sesiones', 30) +
+      vstep('c:margin','Margen del rango', `± ${CONF.margin} %`, 'Lo que se abre la horquilla “3–4 h”', 5))}`;
+  document.querySelectorAll('#pane-rules [data-act]').forEach(b => b.onclick = () => doAct(b.dataset.act, +b.dataset.d));
+  renderSim();
+}
+function renderSim(){
+  const r0 = REQUESTS.find(x => x.id===selected) || REQUESTS[0];
+  if (!sim) sim = r0 ? {style:r0.style, base:ALLZ[r0.zone]?.base || 'antebrazo', size:r0.size, shading:r0.shading, kind:r0.kind||'nuevo'} : {style:'tradicional', base:'antebrazo', size:10, shading:'suave', kind:'nuevo'};
+  const S = $('#sim'), opt = (o, cur, lab) => Object.entries(o).map(([k,v]) => `<option value="${k}" ${k===cur?'selected':''}>${lab(v)}</option>`).join('');
+  if (!S.querySelector('.sim-form')){
+    S.innerHTML = `<h2 class="sec">Prueba cualquier combinación</h2>
+      <p class="lead" style="margin-bottom:14px">Cambia lo que quieras y mira al momento cuánto tardaría y costaría con cada tatuador.</p>
+      <div class="sim-form">
+        <label>Estilo<select data-s="style">${opt(STYLES, sim.style, v => v.label)}</select></label>
+        <label>Zona<select data-s="base">${opt(ZBASE, sim.base, v => v.n)}</select></label>
+        <label>Tamaño (cm)<input type="number" min="2" max="45" data-s="size" value="${sim.size}"></label>
+        <label>Relleno<select data-s="shading">${opt(SHADING, sim.shading, v => v.label)}</select></label>
+        <label style="grid-column:1/-1">Tipo<select data-s="kind">${opt(KIND, sim.kind, v => v.label)}</select></label>
+      </div><div class="sim-res" aria-live="polite"></div>`;
+    S.querySelectorAll('[data-s]').forEach(el => el.oninput = () => {
+      sim[el.dataset.s] = el.type==='number' ? Math.min(45, Math.max(2, +el.value || 2)) : el.value; renderSim(); });
+  }
+  const zone = Object.values(ALLZ).find(z => z.base===sim.base)?.id;
+  const r = {style:sim.style, zone, size:sim.size, shading:sim.shading, kind:sim.kind, artist:'any'};
+  const best = bestArtist(r);
+  S.querySelector('.sim-res').innerHTML = ARTISTS.map(x => { const e = estimate(r, x.id);
+    return `<div class="ex-row"><span><b style="font-size:16px">${x.name}</b>${x.id===best?' <span class="tag new">Recomendado</span>':''}<br><small>${e.sessions>1?`${e.sessions} sesiones`:'1 sesión'} · ${x.rate} €/h</small></span><span style="text-align:right"><b>${range(e)}</b><br><small>${e.priceLow}–${e.priceHigh} €</small></span></div>`; }).join('')
+    + `<p class="sim-break">Cómo sale: tiempo de cada uno en la pieza de 10 × 10 con <b>${SHADING[sim.shading].label.toLowerCase()}</b>, escalado a <b>${sim.size} cm</b> · estilo ${STYLES[sim.style].label} <b>${pct(STYLES[sim.style].f)}</b> · ${ZBASE[sim.base].n} <b>${pct(ZBASE[sim.base].f)}</b> · ${KIND[sim.kind].label.toLowerCase()} <b>${pct(KIND[sim.kind].f)}</b> · y el ajuste de cada tatuador con ese estilo.</p>`;
+}
+
+/* ================= NAVEGACIÓN ================= */
+function showView(v){
+  $('#client').hidden = v!=='client'; $('#studio').hidden = v!=='studio';
+  $('#toClient').setAttribute('aria-pressed', v==='client'); $('#toStudio').setAttribute('aria-pressed', v==='studio');
+  document.title = v==='client' ? 'ANAX Citas · Pedir cita' : 'ANAX Citas · Solicitudes';
+  if (v==='studio') renderStudio();
+  window.scrollTo(0,0);
+}
+$('#toClient').onclick = () => showView('client');
+$('#toStudio').onclick = () => showView('studio');
+document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
+  document.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x===t));
+  ['inbox','week','rules'].forEach(p => $('#pane-'+p).hidden = p!==t.dataset.tab);
+});
+$('#filters').querySelectorAll('.fbtn').forEach(c => c.onclick = () => { filter = c.dataset.f;
+  $('#filters').querySelectorAll('.fbtn').forEach(x => x.setAttribute('aria-pressed', x===c)); renderStudio(); });
+$('#resetDemo').onclick = () => { REQUESTS = seedRequests(); BOOKINGS = seedBookings(); ARTISTS = structuredClone(DEFAULT_ARTISTS); CONF = structuredClone(CONF_DEF); applyConf(); chosen = {}; selected = null;
+  save(); renderStudio(); toast('Datos de ejemplo restablecidos'); };
+const stage = $('#stage');
+$('#openSheet').onclick = () => { stage.classList.add('open'); $('#openSheet').setAttribute('aria-expanded','true'); $('#closeSheet').focus(); };
+$('#closeSheet').onclick = () => { stage.classList.remove('open'); $('#openSheet').setAttribute('aria-expanded','false'); $('#openSheet').focus(); };
+document.addEventListener('keydown', e => { if (e.key==='Escape' && stage.classList.contains('open')) $('#closeSheet').click(); });
+
+refreshAll(); run(); renderStudio();
+window.addEventListener('storage', e => {
+  if (!e.key?.startsWith('aguja.')) return;
+  REQUESTS = LS.get('aguja.requests', REQUESTS); BOOKINGS = LS.get('aguja.bookings2', BOOKINGS);
+  ARTISTS = LS.get('aguja.artists', ARTISTS); CONF = Object.assign({}, CONF_DEF, LS.get('aguja.conf', {})); applyConf();
+  renderStudio(); if (e.key==='aguja.requests') toast('Ha llegado una solicitud nueva');
+});
+if (location.hash==='#estudio') showView('studio');
+}
+</script>
+</body>
+</html>
