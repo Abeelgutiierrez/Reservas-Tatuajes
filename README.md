@@ -12,6 +12,30 @@ Abre `index.html` en el navegador. También sirve cualquier servidor estático, 
 npx serve .
 ```
 
+## Desplegar en Easypanel
+
+El repositorio incluye un `Dockerfile` que sirve la página con nginx en el puerto 80.
+
+1. En Easypanel, crea un proyecto y dentro un servicio de tipo **App**.
+2. En **Source**, elige **GitHub** con este repositorio y la rama `main` (o **Git** con la URL del repo).
+3. En **Build**, elige **Dockerfile** (ruta `Dockerfile`).
+4. Pulsa **Deploy**.
+5. En **Domains**, añade tu dominio (o usa el que da Easypanel) apuntando al puerto **80**. Easypanel gestiona el HTTPS.
+
+No necesita variables de entorno ni volúmenes: los datos viven en el navegador de cada usuario. El contenedor responde en `/healthz` para la comprobación de salud.
+
+Para probarlo en local con Docker:
+
+```bash
+docker build -t reservas-tatuajes .
+```
+
+```bash
+docker run --rm -p 8080:80 reservas-tatuajes
+```
+
+Y abre http://localhost:8080.
+
 ## Qué incluye
 
 **Para el cliente: "Pedir cita"**
